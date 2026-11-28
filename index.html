@@ -11,7 +11,7 @@
 <style>
 /* ============================================================
    家計簿  — 設定はこのファイル末尾の script 部分の冒頭にまとめてあります
-   （費目の並び、よく使うメモ）。見た目はここの CSS。
+   （費目の並びと色、よく使うメモ）。見た目はここの CSS。
    ============================================================ */
 :root{
   --paper:#FFFDF7;
@@ -35,9 +35,9 @@ body{
   font-family:"BIZ UDPGothic","BIZ UDPゴシック","Meiryo","メイリオ","Yu Gothic UI","Hiragino Sans",sans-serif;
   line-height:1.5;
 }
-button,input{font:inherit;color:inherit}
+button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none}
-button:focus-visible,input:focus-visible,a:focus-visible{outline:4px solid var(--yellow-deep);outline-offset:2px}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:4px solid var(--yellow-deep);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 /* ---------- ヘッダー ---------- */
@@ -63,67 +63,98 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:4px solid var(-
 main{max-width:1180px;margin:0 auto;padding:.7rem 1.4rem 3rem}
 section[hidden]{display:none}
 
-/* ---------- 入力 ---------- */
-.step{
-  display:flex;align-items:center;gap:.6rem;margin:0 0 .4rem;
-  font-size:1.05rem;font-weight:700;
-}
-.step .n{
-  display:inline-grid;place-items:center;width:1.9rem;height:1.9rem;border-radius:50%;
-  background:var(--green);color:#fff;font-size:1rem;
-}
-.step .hint{font-weight:400;color:var(--muted);font-size:.9rem;margin-left:.2rem}
-
-.grid2{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:1.6rem;align-items:start}
-@media (max-width:820px){.grid2{grid-template-columns:1fr}}
-
-.daterow{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-bottom:1rem}
 .chip{
   min-height:56px;padding:0 1.1rem;border-radius:var(--radius);
   background:#fff;border:2px solid var(--line);font-size:1.05rem;font-weight:700;
 }
-.chip[aria-pressed="true"]{background:var(--yellow);border-color:var(--yellow-deep)}
 .chip.small{min-height:46px;font-size:.95rem;font-weight:400;padding:0 .8rem}
-.datepick{
-  min-height:56px;padding:0 .8rem;border-radius:var(--radius);
-  border:2px solid var(--line);background:#fff;font-size:1rem;
-}
-.datebig{font-size:1.2rem;font-weight:700;margin-left:.4rem;color:var(--green-deep)}
+.chip[hidden]{display:none}
 
-.cats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem}
-@media (max-width:1000px){.cats{grid-template-columns:repeat(3,1fr)}}
+/* ---------- 入力（旧ソフトと同じ「上に費目・下に1行ずつ」の帳面） ---------- */
+#view-input{position:fixed;left:0;right:0;top:var(--hdr,66px);bottom:0;padding:.55rem 1.1rem .6rem}
+.lv{max-width:1360px;height:100%;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) 4.6rem;gap:.7rem}
+.lv-main{display:flex;flex-direction:column;gap:.45rem;min-height:0;min-width:0}
+.lv-top{display:flex;gap:1rem;align-items:stretch}
+.lv-title{flex:none;width:7rem;display:flex;flex-direction:column;justify-content:center;gap:.15rem}
+.lv-title .ty{font-size:1.4rem;font-weight:700;line-height:1.1}
+.lv-title .tm{font-size:2.2rem;font-weight:700;line-height:1.05;color:var(--green-deep)}
+.lv-title .chip.small{min-height:38px;font-size:.8rem;padding:0 .4rem;margin-top:.2rem}
+
+.cats{flex:1;min-width:0;display:grid;grid-template-rows:repeat(3,minmax(0,1fr));grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:.35rem}
 .cat{
-  min-height:60px;padding:.3rem .4rem;border-radius:var(--radius);
-  background:#fff;border:2px solid var(--line);font-size:1.02rem;font-weight:700;
-  line-height:1.2;text-align:center;overflow-wrap:anywhere;
+  min-height:44px;padding:.15rem .35rem .15rem .25rem;border-radius:8px;
+  background:#fff;border:2px solid var(--line);box-shadow:0 2px 0 #C9D2C6;
+  font-size:.82rem;font-weight:700;line-height:1.15;text-align:left;
+  display:flex;align-items:center;gap:.35rem;
 }
+.cat .sw{flex:none;width:.65rem;align-self:stretch;border-radius:3px;border:1px solid rgba(0,0,0,.15)}
+.cat .lab{word-break:keep-all;overflow-wrap:anywhere}   /* 折り返すなら全角スペースの所で */
 .cat:hover{border-color:var(--green)}
-.cat[aria-pressed="true"]{background:var(--yellow);border-color:var(--yellow-deep)}
-.cat[aria-pressed="true"]::before{content:"✓ ";color:var(--green-deep)}
+.cat[aria-pressed="true"]{background:var(--yellow);border-color:var(--yellow-deep);box-shadow:inset 0 2px 0 rgba(0,0,0,.1)}
 
-.amountbox{
-  display:flex;align-items:center;gap:.6rem;background:#fff;border:2px solid var(--line);
-  border-radius:var(--radius);padding:.15rem .9rem .15rem 1rem;margin-bottom:.5rem;
-}
-.amountbox .yen{font-size:1.6rem;color:var(--muted)}
-#amount{
-  flex:1;min-width:0;border:0;background:none;text-align:right;
-  font-size:2.3rem;font-weight:700;padding:0;font-variant-numeric:tabular-nums;
-}
-#amount::placeholder{color:#B7C0B9;font-weight:400}
-.keypad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.45rem;margin-bottom:1rem}
-.key{
-  min-height:52px;border-radius:var(--radius);background:#fff;border:2px solid var(--line);
-  font-size:1.45rem;font-weight:700;font-variant-numeric:tabular-nums;
-}
-.key.fn{font-size:1.05rem;background:var(--green-soft);border-color:#C6DCCC}
-.key:active{background:var(--yellow)}
+.lv-label{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap}
+.pagecat{display:flex;align-items:center;gap:.45rem;font-size:1.25rem;font-weight:700}
+.pagecat .no{color:var(--muted);font-weight:400}
+.sw.big{display:inline-block;width:1.3rem;height:1.3rem;border-radius:4px;border:1px solid rgba(0,0,0,.18)}
+.memochips{display:flex;gap:.35rem;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:.85rem}
+.lv-label .chip.small{min-height:40px}
+.sumbtn{background:#C9EBA6;border-color:#8DC45A;font-weight:700}
 
-#memo{
-  width:100%;min-height:56px;padding:0 1rem;border-radius:var(--radius);
-  border:2px solid var(--line);background:#fff;font-size:1.1rem;
+#view-input .banner{margin:0;padding:.3rem .9rem;font-size:1rem;min-height:2.7rem;gap:.8rem}
+#view-input .banner .undo{min-height:38px}
+
+.ledger-wrap{flex:1;min-height:0;overflow:auto;background:#fff;border:2px solid var(--green);border-radius:10px}
+table.ledger{border:0;border-radius:0;overflow:visible;table-layout:fixed}
+.ledger col.c-m{width:4.2rem}
+.ledger col.c-d{width:5.8rem}
+.ledger col.c-a{width:8.6rem}
+.ledger col.c-act{width:16.4rem}
+.ledger th{position:sticky;top:0;z-index:2;background:var(--green);color:#fff;padding:.3rem .5rem;text-align:center;font-size:.95rem}
+.ledger td{padding:.2rem .45rem;height:2.55rem;border-bottom:1px solid var(--line);border-right:1px solid #E6EBE3}
+.ledger td:last-child{border-right:0}
+.ledger td.mm,.ledger td.dd{text-align:center;font-variant-numeric:tabular-nums}
+.ledger .wd{font-size:.72rem;color:var(--muted);margin-left:.15rem}
+.ledger td.memo{overflow-wrap:anywhere}
+.ledger td.neg{color:var(--red)}
+.ledger td.act{width:auto;text-align:right;white-space:nowrap}
+.ledger .undo{min-height:36px;padding:0 .75rem;font-size:.88rem}
+.ledger .ask{font-size:.88rem}
+.ledger tr.lrow:hover td{background:#FFFBE6}
+.ledger tr.pend td{background:#FFF6D6}
+.ledger .tag{font-size:.8rem;color:#8A6D00;font-weight:700;margin-left:.3rem}
+.ledger tr.newrow td{background:#FFFCE0;border-top:2px solid var(--yellow-deep);border-bottom:2px solid var(--yellow-deep)}
+.ledger tr.editrow td{background:var(--yellow)}
+.ledger tr.editrow td.act{white-space:normal;text-align:left;line-height:1.2}
+.ledger input.cell,.ledger select.cell{width:100%;min-height:2.2rem;padding:0 .4rem;border:2px solid #9DB8A5;border-radius:6px;background:#fff;font-size:1rem}
+.ledger input.cell:focus,.ledger select.cell:focus{border-color:var(--green);outline:3px solid var(--yellow-deep);outline-offset:0}
+.ledger input.cell::placeholder{color:#A9B3AB}
+.ledger input.amt{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.ledger input.day{width:2.7rem;text-align:center;padding:0 .2rem;font-weight:700}
+.dayc{display:flex;align-items:center;justify-content:center;gap:.15rem}
+.ledger select.msel{padding:0 .1rem}
+.edcat{display:inline-flex;align-items:center;gap:.25rem;font-size:.85rem;margin:0 .3rem .25rem 0}
+.ledger select.csel{width:9rem;min-height:2rem;font-size:.85rem}
+.ledger tr.editrow .undo{margin-right:.3rem}
+.save.row{width:auto;min-height:2.3rem;padding:0 1.4rem;border-radius:10px;font-size:1.05rem;letter-spacing:.15em;box-shadow:0 3px 0 var(--green-deep)}
+.ledger tr.fill td{height:2.55rem}
+.ledger tr.fill{cursor:text}
+.ledger tr.msg td{color:var(--muted);text-align:center}
+.ledger tr.msg.bad td{color:var(--red);font-weight:700}
+.ledger tfoot td{position:sticky;bottom:0;z-index:2;background:#FFF1BF;font-weight:700;border-top:2px solid var(--yellow-deep);border-bottom:0;height:2.4rem}
+.ledger tfoot .cnt{font-weight:400;color:var(--muted);font-size:.9rem;margin-left:.4rem}
+.ledger tfoot .tot{font-size:1.1rem}
+
+.mtabs{display:flex;flex-direction:column;gap:.2rem;min-height:0}
+.mtab{
+  flex:1 1 0;min-height:28px;border-radius:0 12px 12px 0;background:#fff;
+  border:2px solid var(--line);border-left:5px solid #D8E6CF;
+  font-weight:700;font-size:.92rem;line-height:1.05;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
 }
-.memochips{display:flex;flex-wrap:wrap;gap:.4rem;margin:.5rem 0 1rem}
+.mtab small{font-size:.62rem;font-weight:400;color:var(--muted)}
+.mtab:hover{border-color:var(--green)}
+.mtab.now{border-left-color:var(--green)}
+.mtab[aria-current="true"]{background:var(--yellow);border-color:var(--yellow-deep)}
 
 .save{
   width:100%;min-height:72px;border-radius:18px;background:var(--green);color:#fff;
@@ -132,30 +163,23 @@ section[hidden]{display:none}
 }
 .save:active{transform:translateY(3px);box-shadow:0 1px 0 var(--green-deep)}
 .save[disabled]{opacity:.55;box-shadow:none;transform:none;cursor:default}
-.editbar{
-  display:flex;align-items:center;gap:1rem;flex-wrap:wrap;margin:0 0 1rem;padding:.7rem 1.1rem;
-  border-radius:var(--radius);background:var(--yellow);border:2px solid var(--yellow-deep);font-weight:700;font-size:1.05rem;
-}
-.editbar[hidden]{display:none}
-.editbar .txt{flex:1;min-width:0}
 .problem{
   margin:.7rem 0 0;padding:.7rem 1rem;border-radius:var(--radius);
   background:var(--red-soft);color:var(--red);font-weight:700;
 }
-.problem[hidden]{display:none}
 
 .banner{
   margin:1.4rem 0 0;padding:1rem 1.2rem;border-radius:var(--radius);
   display:flex;align-items:center;gap:1rem;flex-wrap:wrap;font-size:1.15rem;font-weight:700;
 }
 .banner[hidden]{display:none}
+.banner.idle{background:#F4F7F2;border:2px solid #E1E8DD;color:var(--muted);font-weight:400}
 .banner.ok{background:var(--green-soft);border:2px solid var(--green)}
 .banner.wait{background:#FFF6D6;border:2px solid var(--yellow-deep)}
 .banner.bad{background:var(--red-soft);border:2px solid var(--red);color:var(--red)}
 .banner .txt{flex:1;min-width:0}
 
-.recent{margin-top:1.6rem}
-.recent h2,.sum h2{font-size:1.15rem;margin:0 0 .6rem}
+.sum h2{font-size:1.15rem;margin:0 0 .6rem}
 table{width:100%;border-collapse:collapse;background:#fff;border:2px solid var(--line);border-radius:var(--radius);overflow:hidden}
 th,td{padding:.6rem .8rem;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
 th{background:var(--green-soft);font-weight:700}
@@ -166,6 +190,7 @@ td.act{width:17rem;text-align:right;white-space:nowrap}
 .undo{min-height:46px;padding:0 1rem;border-radius:999px;border:2px solid var(--line);background:#fff;font-size:.95rem}
 .undo.yes{background:var(--red);color:#fff;border-color:var(--red)}
 .undo.no{background:var(--green-soft)}
+.undo[disabled]{opacity:.55;cursor:default}
 .ask{color:var(--red);font-weight:700;margin-right:.4rem;font-size:.95rem}
 .empty{color:var(--muted);padding:1rem;background:#fff;border:2px dashed var(--line);border-radius:var(--radius)}
 
@@ -230,54 +255,48 @@ tr.mrow.cur td{background:var(--green-soft)}
   <button class="gear" id="tab-set" aria-controls="view-set">設定</button>
 </header>
 
-<main>
-
-<!-- ================= 入力 ================= -->
+<!-- ================= 入力（帳面） ================= -->
 <section id="view-input" role="tabpanel" aria-labelledby="tab-input">
-
-  <div class="editbar" id="editBar" hidden><span class="txt" id="editTxt"></span><button class="undo no" id="editCancel">直すのをやめる</button></div>
-
-  <div class="grid2">
-    <div>
-      <p class="step"><span class="n">1</span>日付 <span class="datebig" id="dateBig"></span><span class="hint">今日ならそのままで大丈夫</span></p>
-      <div class="daterow">
-        <button class="chip" data-day="0" aria-pressed="true">今日</button>
-        <button class="chip" data-day="1" aria-pressed="false">昨日</button>
-        <button class="chip" data-day="2" aria-pressed="false">おととい</button>
-        <input class="datepick" type="date" id="datepick" aria-label="他の日を選ぶ">
+  <div class="lv">
+    <div class="lv-main">
+      <div class="lv-top">
+        <div class="lv-title">
+          <div class="ty" id="ledYear"></div>
+          <div class="tm" id="ledMonth"></div>
+          <button class="chip small" id="ledNow" hidden>今月にもどる</button>
+        </div>
+        <div class="cats" id="cats" role="group" aria-label="費目"></div>
       </div>
-      <p class="step"><span class="n">2</span>費目 <span class="hint">ひとつ選ぶ</span></p>
-      <div class="cats" id="cats"></div>
+      <div class="lv-label">
+        <span class="pagecat">項目<span class="no" id="pageNo"></span><span class="sw big" id="pageSw"></span><span id="pageCat"></span></span>
+        <span class="memochips" id="memochips"></span>
+        <span class="spacer"></span>
+        <button class="chip small sumbtn" id="toSum">いろいろな集計</button>
+      </div>
+      <div class="banner idle" id="banner"></div>
+      <div class="ledger-wrap" id="ledgerWrap">
+        <table class="ledger" id="ledger">
+          <colgroup><col class="c-m"><col class="c-d"><col><col class="c-a"><col class="c-act"></colgroup>
+          <thead><tr><th>月</th><th>日</th><th>内訳・メモ</th><th>金額</th><th></th></tr></thead>
+          <tbody id="ledgerBody">
+            <tr class="newrow" id="newRow">
+              <td class="mm" id="inMonth"></td>
+              <td><div class="dayc"><input class="cell day" id="inDay" inputmode="numeric" maxlength="2" autocomplete="off" aria-label="日" placeholder="日"><span class="wd" id="inWd"></span></div></td>
+              <td><input class="cell" id="memo" list="memoList" autocomplete="off" aria-label="内訳・メモ" placeholder="お店や品物など（なくても大丈夫）"></td>
+              <td><input class="cell amt" id="amount" inputmode="numeric" autocomplete="off" aria-label="金額" placeholder="金額"></td>
+              <td class="act"><button class="save row" id="saveBtn">保存</button></td>
+            </tr>
+          </tbody>
+          <tfoot><tr><td colspan="3" class="num">合計<span class="cnt" id="ledCount"></span></td><td class="num tot" id="ledTotal"></td><td></td></tr></tfoot>
+        </table>
+      </div>
     </div>
-    <div>
-      <p class="step"><span class="n">3</span>金額</p>
-      <div class="amountbox">
-        <span class="yen">¥</span>
-        <input id="amount" type="text" inputmode="numeric" placeholder="0" autocomplete="off" aria-label="金額">
-      </div>
-      <div class="keypad" id="keypad">
-        <button class="key" data-k="7">7</button><button class="key" data-k="8">8</button><button class="key" data-k="9">9</button><button class="key fn" data-k="bs">1字消す</button>
-        <button class="key" data-k="4">4</button><button class="key" data-k="5">5</button><button class="key" data-k="6">6</button><button class="key fn" data-k="clr">全部消す</button>
-        <button class="key" data-k="1">1</button><button class="key" data-k="2">2</button><button class="key" data-k="3">3</button><button class="key" data-k="000">000</button>
-        <button class="key" data-k="0" style="grid-column:span 2">0</button><button class="key" data-k="00" style="grid-column:span 2">00</button>
-      </div>
-
-      <p class="step"><span class="n">4</span>メモ <span class="hint">お店の名前など。なくても大丈夫</span></p>
-      <input id="memo" type="text" placeholder="例：コープ、タクシー" autocomplete="off">
-      <div class="memochips" id="memochips"></div>
-
-      <button class="save" id="saveBtn">保 存</button>
-      <p class="problem" id="problem" hidden></p>
-    </div>
+    <nav class="mtabs" id="mtabs" aria-label="月"></nav>
   </div>
-
-  <div class="banner" id="banner" hidden></div>
-
-  <div class="recent">
-    <h2>さいきん入力したもの</h2>
-    <div id="recentBox"></div>
-  </div>
+  <datalist id="memoList"></datalist>
 </section>
+
+<main>
 
 <!-- ================= 集計 ================= -->
 <section id="view-sum" class="sum" role="tabpanel" aria-labelledby="tab-sum" hidden>
@@ -312,7 +331,7 @@ tr.mrow.cur td{background:var(--green-soft)}
     <button class="btn plain" id="copyLink">リンクをコピー</button>
     <p class="note">このリンクで開くと設定が自動で入ります。デスクトップのショートカットをこのリンクで作っておけば、ブラウザの履歴やデータを消しても再入力は不要です。リンクにはトークンが含まれるので、他人に渡さないでください。</p>
   </div>
-  <p class="note" style="margin-top:2rem">費目の並びや「よく使うメモ」を変えたいときは、この index.html の先頭にある CATEGORIES と MEMO_CHIPS を書き換えます。</p>
+  <p class="note" style="margin-top:2rem">費目の並びと色、「よく使うメモ」を変えたいときは、この index.html の script 部分の先頭にある CATEGORIES・CAT_COLORS・MEMO_CHIPS を書き換えます。</p>
 </section>
 
 </main>
@@ -321,7 +340,8 @@ tr.mrow.cur td{background:var(--green-soft)}
 /* ============================================================
    ▼ ここだけ触れば大体のことは変えられます
    ============================================================ */
-const APP_VERSION = "9";           // index.html を差し替えるたびに 1 増やす（古いキャッシュを自動で捨てるための目印）
+const APP_VERSION = "10";          // index.html を差し替えるたびに 1 増やす（古いキャッシュを自動で捨てるための目印）
+// 費目。入力画面では旧ソフトと同じく「3段・縦に」並ぶ（食費→住居備品費→日用雑貨費→不動産経費…）。①〜⑳の番号もこの順
 const CATEGORIES = [
   "食費","住居備品費","日用雑貨費","不動産経費",
   "交際費","由美子へ","医療費（！）","車費",
@@ -329,18 +349,26 @@ const CATEGORIES = [
   "ＶＩＳＡ支払い","税金","介護","保険.そのた",
   "銀行　引落し","臨時収入　株式等","相続費用　葬儀","公共料金"
 ];
-const MEMO_CHIPS = ["TOP","イトーヨーカ堂","コープ","マツキヨ"];   // 4個までなら1行に収まる。増やすと画面が縦に伸びる
+// 費目ボタン左の色（旧ソフトの色）。書いていない費目は白
+const CAT_COLORS = {
+  "食費":"#F9CFD7","住居備品費":"#FF88A5","日用雑貨費":"#FF1E87","不動産経費":"#FF26FD",
+  "交際費":"#7C19FF","由美子へ":"#C1E7F3","医療費（！）":"#00ABF7","車費":"#000EFF",
+  "衣服費":"#88E787","その他":"#006242","お母さん":"#F9DE00","年金等":"#111111",
+  "ＶＩＳＡ支払い":"#003708","税金":"#FBCB7E","介護":"#FF1800","保険.そのた":"#00B100",
+  "銀行　引落し":"#F49700","臨時収入　株式等":"#008AEA","相続費用　葬儀":"#88D2F9","公共料金":"#FFFFFF"
+};
+const MEMO_CHIPS = ["TOP","イトーヨーカ堂","コープ","マツキヨ"];   // 「よく使う」ボタン。4個くらいまで
 const DATA_DIR = "";               // CSVを置くフォルダ。リポジトリ直下なら "" 、data フォルダなら "data"
-const RECENT_MAX = 8;
 /* ============================================================ */
 
 const HEADER = "id,日付,費目,金額,メモ,登録日時";
 const API = "https://api.github.com";
-const LS = { settings:"kakeibo.settings", pending:"kakeibo.pending", recent:"kakeibo.recent" };
+const LS = { settings:"kakeibo.settings", pending:"kakeibo.pending" };
 
 const $ = (s, el=document) => el.querySelector(s);
 const $$ = (s, el=document) => [...el.querySelectorAll(s)];
-const yen = n => "¥" + Number(n).toLocaleString("ja-JP");
+const yen = n => (Number(n)<0 ? "-" : "") + "¥" + Math.abs(Number(n)).toLocaleString("ja-JP");
+const num = n => (Number(n)<0 ? "-" : "") + Math.abs(Number(n)).toLocaleString("ja-JP");
 const pad = n => String(n).padStart(2,"0");
 const WD = ["日","月","火","水","木","金","土"];
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -350,6 +378,12 @@ const nowStamp = () => { const d=new Date(); return `${ymd(d)} ${pad(d.getHours(
 const newId = () => Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,6);
 const load = (k, fb) => { try { return JSON.parse(localStorage.getItem(k)) ?? fb; } catch { return fb; } };
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const esc = s => String(s??"").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const toHalf = s => String(s).replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0)-0xFEE0));
+const daysIn = (y,m) => new Date(y, m, 0).getDate();
+const today = () => { const d=new Date(); return { y:d.getFullYear(), m:d.getMonth()+1, d:d.getDate() }; };
+const catColor = c => CAT_COLORS[c] || "#FFFFFF";
+const CIRC = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳";
 
 let settings = load(LS.settings, {owner:"", repo:"", branch:"main", token:""});
 // ショートカットのリンク（#s=…）に設定が入っていれば取り込む
@@ -366,13 +400,12 @@ try {
 function configLink(){ return location.origin + location.pathname + "#s=" + b64u.enc(JSON.stringify(settings)); }
 window.addEventListener("hashchange", () => { if (/#s=/.test(location.hash)) location.reload(); });   // 開いたままリンクを踏んだ場合も取り込む
 let pending  = load(LS.pending, []);
-let recent   = load(LS.recent, []);
 
 /* ---------- CSV ---------- */
 function csvField(v){ v = String(v ?? ""); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g,'""') + '"' : v; }
 function toLine(e){ return [e.id, e.date, e.cat, e.amount, e.memo, e.created].map(csvField).join(","); }
 function parseCSV(text){
-  text = text.replace(/^\uFEFF/, "");
+  text = text.replace(/^﻿/, "");
   const rows=[]; let row=[], f="", q=false;
   for (let i=0;i<text.length;i++){
     const c=text[i];
@@ -426,32 +459,35 @@ async function putFile(year, text, sha, message){
   if (sha) body.sha = sha;
   return gh(filePath(year), { method:"PUT", body:JSON.stringify(body) });
 }
-const yearCache = {};   // year -> {entries, sha, text}
+const yearCache = {};   // year -> {entries, text}
 async function loadYear(year, force=false){
+  year = String(year);
   if (!force && yearCache[year]) return yearCache[year].entries;
   const f = await getFile(year);
-  const text = f ? f.text : "\uFEFF" + HEADER + "\n";
-  yearCache[year] = { entries:rowsToEntries(text), sha:f?f.sha:null, text };
+  const text = f ? f.text : "﻿" + HEADER + "\n";
+  yearCache[year] = { entries:rowsToEntries(text), text };
   return yearCache[year].entries;
 }
+// 書き込みに成功したら、送った中身そのものを手元の写しにする（読み直し不要・画面がすぐ変わる）
+function cacheText(year, text){ yearCache[String(year)] = { entries:rowsToEntries(text), text }; }
 async function appendEntries(year, entries){
   for (let attempt=1; attempt<=3; attempt++){
     const f = await getFile(year);
-    let text = f ? f.text.replace(/^\uFEFF/,"") : HEADER + "\n";
+    let text = f ? f.text.replace(/^﻿/,"") : HEADER + "\n";
     if (!text.endsWith("\n")) text += "\n";
-    text = "\uFEFF" + text + entries.map(toLine).join("\n") + "\n";
+    text = "﻿" + text + entries.map(toLine).join("\n") + "\n";
     const msg = entries.length===1 ? `家計簿 ${entries[0].date} ${entries[0].cat} ${entries[0].amount}` : `家計簿 ${entries.length}件を追加`;
-    try { await putFile(year, text, f?f.sha:null, msg); delete yearCache[year]; return; }
+    try { await putFile(year, text, f?f.sha:null, msg); cacheText(year, text); return; }
     catch(e){ if (e.status===409 && attempt<3) continue; throw e; }
   }
 }
-function firstField(line){ const m = line.replace(/^\uFEFF/,"").match(/^"((?:[^"]|"")*)"|^([^,]*)/); return m ? (m[1]!==undefined ? m[1].replace(/""/g,'"') : m[2]) : ""; }
+function firstField(line){ const m = line.replace(/^﻿/,"").match(/^"((?:[^"]|"")*)"|^([^,]*)/); return m ? (m[1]!==undefined ? m[1].replace(/""/g,'"') : m[2]) : ""; }
 async function deleteEntry(year, entry){
   const id = typeof entry==="string" ? entry : entry.id;
   for (let attempt=1; attempt<=3; attempt++){
     const f = await getFile(year);
     if (!f) throw ghErr(404, "github");
-    const lines = f.text.replace(/^\uFEFF/,"").split(/\r?\n/);
+    const lines = f.text.replace(/^﻿/,"").split(/\r?\n/);
     let idx = id ? lines.findIndex(l => firstField(l)===id) : -1;
     if (idx<0 && typeof entry==="object"){                  // 予備：内容の一致で探す
       const want = toLine({...entry, id:""}).slice(1);        // ",日付,費目,金額,メモ,登録日時"
@@ -459,23 +495,23 @@ async function deleteEntry(year, entry){
     }
     if (idx<0) throw ghErr(410, "notfound");
     lines.splice(idx, 1);
-    const text = "\uFEFF" + lines.join("\n");
-    try { await putFile(year, text, f.sha, `家計簿 取り消し ${id||entry.date}`); delete yearCache[year]; return; }
+    const text = "﻿" + lines.join("\n");
+    try { await putFile(year, text, f.sha, `家計簿 取り消し ${id||entry.date}`); cacheText(year, text); return; }
     catch(e){ if (e.status===409 && attempt<3) continue; throw e; }
   }
 }
-
 async function updateEntry(orig, e){
   const y0 = orig.date.slice(0,4), y1 = e.date.slice(0,4);
   if (y0!==y1){ await deleteEntry(y0, orig); await appendEntries(y1, [e]); return; }
   for (let attempt=1; attempt<=3; attempt++){
     const f = await getFile(y0);
     if (!f) throw ghErr(404, "github");
-    const lines = f.text.replace(/^\uFEFF/,"").split(/\r?\n/);
+    const lines = f.text.replace(/^﻿/,"").split(/\r?\n/);
     const idx = lines.findIndex(l => firstField(l)===e.id);
     if (idx<0) throw ghErr(410, "notfound");
     lines[idx] = toLine(e);
-    try { await putFile(y0, "\uFEFF" + lines.join("\n"), f.sha, `家計簿 修正 ${e.date} ${e.cat} ${e.amount}`); delete yearCache[y0]; return; }
+    const text = "﻿" + lines.join("\n");
+    try { await putFile(y0, text, f.sha, `家計簿 修正 ${e.date} ${e.cat} ${e.amount}`); cacheText(y0, text); return; }
     catch(err){ if (err.status===409 && attempt<3) continue; throw err; }
   }
 }
@@ -486,6 +522,7 @@ function show(name){
   Object.entries(views).forEach(([k,el]) => el.hidden = (k!==name));
   $("#tab-input").setAttribute("aria-selected", name==="input");
   $("#tab-sum").setAttribute("aria-selected", name==="sum");
+  if (name==="input"){ renderPageHead(); refreshLedger(true); }
   if (name==="sum") renderSummary();
   if (name==="set") fillSettings();
   window.scrollTo(0,0);
@@ -493,135 +530,318 @@ function show(name){
 $("#tab-input").onclick = () => show("input");
 $("#tab-sum").onclick = () => show("sum");
 $("#tab-set").onclick = () => show("set");
+const setHdr = () => document.documentElement.style.setProperty("--hdr", $(".top").offsetHeight + "px");
+setHdr();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(setHdr);
+window.addEventListener("resize", () => { setHdr(); if (!views.input.hidden) renderLedger(); });
 
-/* ---------- 入力：日付 ---------- */
-let selDate = ymd(new Date());
-function setDate(s){
-  selDate = s;
-  $("#dateBig").textContent = jpDate(s);
-  const today = new Date(); today.setHours(0,0,0,0);
-  const diff = Math.round((today - fromYmd(s)) / 86400000);
-  $$(".daterow .chip").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.day)===diff)));
-  $("#datepick").value = s;
-}
-$$(".daterow .chip").forEach(b => b.onclick = () => { const d=new Date(); d.setDate(d.getDate()-Number(b.dataset.day)); setDate(ymd(d)); });
-$("#datepick").onchange = e => { if (e.target.value) setDate(e.target.value); };
-setDate(selDate);
-
-/* ---------- 入力：費目 ---------- */
-let selCat = "";
-const catsEl = $("#cats");
-CATEGORIES.forEach(c => {
-  const b = document.createElement("button");
-  b.className="cat"; b.textContent=c; b.setAttribute("aria-pressed","false");
-  b.onclick = () => { selCat = (selCat===c) ? "" : c; $$(".cat").forEach(x => x.setAttribute("aria-pressed", String(x.textContent===selCat))); hideProblem(); if (selCat) $("#amount").focus(); };
-  catsEl.appendChild(b);
-});
-
-/* ---------- 入力：金額 ---------- */
-const amountEl = $("#amount");
-function amountDigits(){ return amountEl.value.replace(/[^\d]/g,""); }
-function setAmount(digits){
-  digits = digits.replace(/^0+(?=\d)/,"").slice(0,9);
-  amountEl.value = digits ? Number(digits).toLocaleString("ja-JP") : "";
-}
-amountEl.addEventListener("input", () => setAmount(amountEl.value.replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0)-0xFEE0)).replace(/[^\d]/g,"")));
-amountEl.addEventListener("keydown", e => { if (e.key==="Enter"){ e.preventDefault(); $("#memo").focus(); } });
-$("#keypad").onclick = e => {
-  const k = e.target.closest(".key")?.dataset.k; if (!k) return;
-  const d = amountDigits();
-  if (k==="bs") setAmount(d.slice(0,-1));
-  else if (k==="clr") setAmount("");
-  else setAmount(d + k);
-  hideProblem();
-};
-
-/* ---------- 入力：メモ ---------- */
-const memoEl = $("#memo");
-memoEl.addEventListener("keydown", e => { if (e.key==="Enter"){ e.preventDefault(); $("#saveBtn").click(); } });
-const chipsEl = $("#memochips");
-MEMO_CHIPS.forEach(m => {
-  const b=document.createElement("button"); b.className="chip small"; b.textContent=m;
-  b.onclick = () => { memoEl.value = m; memoEl.focus(); };
-  chipsEl.appendChild(b);
-});
-
-/* ---------- 入力：修正 ---------- */
-let editing = null;
-function describe(e){ return `${jpDate(e.date)} ${e.cat} ${yen(e.amount)}${e.memo?"（"+e.memo+"）":""}`; }
-function startEdit(e){
-  editing = e;
-  setDate(e.date);
-  selCat = e.cat; $$(".cat").forEach(x => x.setAttribute("aria-pressed", String(x.textContent===selCat)));
-  setAmount(String(Math.abs(e.amount))); memoEl.value = e.memo || "";
-  $("#editTxt").textContent = "この1件を直しています： " + describe(e);
-  $("#editBar").hidden = false; $("#saveBtn").textContent = "直して保存";
-  $("#banner").hidden = true; hideProblem();
-  show("input"); amountEl.focus();
-}
-function resetForm(){
-  editing = null;
-  selCat=""; $$(".cat").forEach(x => x.setAttribute("aria-pressed","false"));
-  setAmount(""); memoEl.value=""; setDate(ymd(new Date()));
-  $("#editBar").hidden = true; $("#saveBtn").textContent = "保 存";
-}
-$("#editCancel").onclick = () => { resetForm(); banner("wait", "直すのをやめました。元のままです。"); };
-
-/* ---------- 入力：保存 ---------- */
-function showProblem(t){ const p=$("#problem"); p.textContent=t; p.hidden=false; }
-function hideProblem(){ $("#problem").hidden=true; }
+/* ---------- お知らせ欄（帳面の上の1行） ---------- */
+const IDLE_TEXT = "上で費目を選び、日・内訳・金額を入れて「保存」を押してください（金額のあと Enter キーでも保存できます）。";
+function idle(){ const b=$("#banner"); clearTimeout(banner.t); b.className="banner idle"; b.hidden=false; b.textContent=IDLE_TEXT; }
 function banner(kind, text, undoEntry){
   const b=$("#banner"); b.className="banner "+kind; b.hidden=false; b.innerHTML="";
   const span=document.createElement("span"); span.className="txt"; span.textContent=text; b.appendChild(span);
   if (undoEntry){ const u=document.createElement("button"); u.className="undo"; u.textContent="取り消す"; u.onclick=()=>askUndo(u, undoEntry); b.appendChild(u); }
   clearTimeout(banner.t);
-  if (kind==="ok") banner.t = setTimeout(() => { b.hidden=true; }, 15000);
+  if (kind==="ok") banner.t = setTimeout(idle, 20000);
 }
-$("#saveBtn").onclick = async () => {
-  const digits = amountDigits();
-  if (!selCat){ showProblem("費目を選んでください（左のボタンからひとつ）。"); return; }
-  if (!digits || Number(digits)===0){ showProblem("金額を入れてください。"); amountEl.focus(); return; }
-  hideProblem();
-  if (editing){
-    const orig = editing;
-    const e = { ...orig, date:selDate, cat:selCat, amount:Number(digits), memo:memoEl.value.trim() };
-    resetForm();
-    const pi = pending.findIndex(p => p.id===orig.id);
-    if (pi>=0){ pending[pi] = e; store(LS.pending, pending); renderRecent(); banner("ok", "直しました： " + describe(e)); return; }
-    const btn=$("#saveBtn"); btn.disabled=true; banner("wait", "直しています… " + describe(e));
-    try {
-      await updateEntry(orig, e);
-      recent = recent.map(r => r.id===e.id ? e : r); store(LS.recent, recent);
-      banner("ok", "直しました： " + describe(e));
-    } catch(err){ banner("bad", "直せませんでした。" + reason(err) + " 元のままです。"); }
-    finally { btn.disabled=false; renderRecent(); }
-    return;
-  }
-  const e = { id:newId(), date:selDate, cat:selCat, amount:Number(digits), memo:memoEl.value.trim(), created:nowStamp() };
+function describe(e){ return `${jpDate(e.date)} ${e.cat} ${yen(e.amount)}${e.memo?"（"+e.memo+"）":""}`; }
+
+/* ---------- 入力欄の共通処理（数字の整え・Enterで次へ） ---------- */
+function fmtAmt(s){
+  s = toHalf(String(s)).trim();
+  const neg = /^[-－−‐ー▲]/.test(s);
+  const d = s.replace(/\D/g,"").replace(/^0+(?=\d)/,"").slice(0,9);
+  return d ? (neg?"-":"") + Number(d).toLocaleString("ja-JP") : (neg ? "-" : "");
+}
+const parseAmt = s => { const v = fmtAmt(s).replace(/,/g,""); return (v && v!=="-") ? Number(v) : 0; };
+const parseDay = s => Number(toHalf(String(s)).replace(/\D/g,"")) || 0;
+function onEnter(el, fn){
+  el.addEventListener("keydown", ev => {
+    if (ev.key==="Enter" && !ev.isComposing && ev.keyCode!==229){ ev.preventDefault(); fn(); }   // 日本語変換の確定の Enter では動かない
+  });
+}
+function selectOnFocus(el){
+  let just=false;
+  el.addEventListener("focus", () => { el.select(); just=true; });
+  el.addEventListener("mouseup", ev => { if (just){ ev.preventDefault(); just=false; } });
+  el.addEventListener("keydown", () => { just=false; });
+}
+function numberField(el, kind, after){
+  const norm = () => {
+    const v = kind==="day" ? toHalf(el.value).replace(/\D/g,"").slice(0,2) : fmtAmt(el.value);
+    if (el.value!==v) el.value=v;
+    if (after) after();
+  };
+  el.addEventListener("input", ev => { if (!ev.isComposing) norm(); });
+  el.addEventListener("compositionend", norm);
+  selectOnFocus(el);
+}
+
+/* ---------- 入力：費目ボタン・月タブ ---------- */
+let ledY, ledM;  { const t=today(); ledY=t.y; ledM=t.m; }
+let selCat = CATEGORIES[0];
+const catsEl = $("#cats");
+CATEGORIES.forEach(c => {
+  const b = document.createElement("button");
+  b.className="cat"; b.dataset.cat=c; b.setAttribute("aria-pressed","false");
+  b.innerHTML = `<span class="sw" style="background:${catColor(c)}"></span><span class="lab">${esc(c)}</span>`;
+  b.onclick = () => selectCat(c);
+  catsEl.appendChild(b);
+});
+function selectCat(c){
+  if (editing) cancelEdit();
+  selCat = c; renderPageHead(); refreshLedger(true); focusDay();
+}
+function setLedMonth(y, m){
+  if (editing) cancelEdit();
+  ledY=y; ledM=m;
+  const t=today();
+  dayEl.value = (y===t.y && m===t.m) ? String(t.d) : "";   // 今月なら今日の日、ほかの月は空けておく
+  renderPageHead(); refreshLedger(true); focusDay();
+}
+$("#ledNow").onclick = () => { const t=today(); setLedMonth(t.y, t.m); };
+$("#toSum").onclick = () => { setMonth(ledY, ledM); show("sum"); };
+function renderPageHead(){
+  $("#ledYear").textContent = `${ledY}年`;
+  $("#ledMonth").textContent = `${ledM}月`;
+  const t=today(); $("#ledNow").hidden = (t.y===ledY && t.m===ledM);
+  const i = CATEGORIES.indexOf(selCat);
+  $("#pageNo").textContent = i>=0 ? CIRC[i] : "";
+  $("#pageSw").style.background = catColor(selCat);
+  $("#pageCat").textContent = selCat;
+  $$(".cat").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.cat===selCat)));
+  $("#inMonth").textContent = ledM;
+  updateWd();
+  const nav=$("#mtabs"); nav.innerHTML="";
+  const tabs = [[ledY-1,12,"前年"]];
+  for (let m=1;m<=12;m++) tabs.push([ledY,m,""]);
+  tabs.push([ledY+1,1,"翌年"]);
+  tabs.forEach(([y,m,tag]) => {
+    const b=document.createElement("button"); b.className="mtab"; b.dataset.y=y; b.dataset.m=m;
+    b.innerHTML = (tag ? `<small>${tag}</small>` : "") + `${m}月`;
+    if (y===ledY && m===ledM) b.setAttribute("aria-current","true");
+    if (y===t.y && m===t.m) b.classList.add("now");
+    b.onclick = () => setLedMonth(y, m);
+    nav.appendChild(b);
+  });
+}
+
+/* ---------- 入力：新しく書く行 ---------- */
+const newRow = $("#newRow"), dayEl = $("#inDay"), memoEl = $("#memo"), amountEl = $("#amount");
+function updateWd(){
+  const d = parseDay(dayEl.value);
+  $("#inWd").textContent = (d>=1 && d<=daysIn(ledY,ledM)) ? WD[new Date(ledY, ledM-1, d).getDay()] : "";
+}
+numberField(dayEl, "day", updateWd);
+numberField(amountEl, "amount");
+onEnter(dayEl, () => memoEl.focus());
+onEnter(memoEl, () => amountEl.focus());
+onEnter(amountEl, () => saveNew());
+$("#saveBtn").onclick = () => saveNew();
+dayEl.value = String(today().d);
+function focusDay(){ if (!editing && !views.input.hidden) dayEl.focus(); }
+const chipsEl = $("#memochips");
+if (MEMO_CHIPS.length) chipsEl.insertAdjacentHTML("beforeend", "よく使う：");
+MEMO_CHIPS.forEach(m => {
+  const b=document.createElement("button"); b.className="chip small"; b.textContent=m;
+  b.onclick = () => { const t = editing ? $("#edMemo") : memoEl; if (t){ t.value = m; t.focus(); } };
+  chipsEl.appendChild(b);
+});
+
+async function saveNew(){
+  if (editing) return;
+  const D = daysIn(ledY, ledM), day = parseDay(dayEl.value);
+  if (!day || day>D){ banner("bad", `日を入れてください（1〜${D}の数字）。`); dayEl.focus(); return; }
+  const amt = parseAmt(amountEl.value);
+  if (!amt){ banner("bad", "金額を入れてください。"); amountEl.focus(); return; }
+  const e = { id:newId(), date:`${ledY}-${pad(ledM)}-${pad(day)}`, cat:selCat, amount:amt, memo:memoEl.value.trim(), created:nowStamp() };
   pending.push(e); store(LS.pending, pending);
-  resetForm();   // 画面をすぐ次の入力に備える
-  banner("wait", `保存しています… ${jpDate(e.date)} ${e.cat} ${yen(e.amount)}`);
+  memoEl.value=""; amountEl.value="";      // 日はそのまま（同じ日のレシートを続けて入れやすいように）
+  renderPending(); renderLedger(); ensureVisible(newRow, true);
+  dayEl.focus();
+  banner("wait", "保存しています… " + describe(e));
   await flushPending();
-};
+}
+
+/* ---------- 入力：帳面（この月・この費目の行） ---------- */
+let ledLoading=false, ledErr=null, ledSeq=0;
+async function refreshLedger(resetScroll){
+  const y = String(ledY), seq = ++ledSeq;
+  if (!yearCache[y]){
+    ledLoading=true; ledErr=null; renderLedger(resetScroll);
+    try { await loadYear(y); ledErr=null; } catch(e){ ledErr=e; }
+    if (seq!==ledSeq) return;
+  }
+  ledLoading=false; if (yearCache[y]) ledErr=null;
+  renderLedger(resetScroll);
+  const py = String(ledY-1);   // 内訳の候補を増やすため前の年も読んでおく（失敗しても気にしない）
+  if (!yearCache[py] && settings.token) loadYear(py).then(() => { if (seq===ledSeq) fillMemoList(); }).catch(() => {});
+}
+function pageEntries(){
+  const prefix = `${ledY}-${pad(ledM)}`;
+  const pend = pending.filter(e => e.date.startsWith(prefix) && e.cat===selCat).map(e => ({...e, _pending:true}));
+  const pids = new Set(pend.map(p => p.id));
+  const saved = (yearCache[String(ledY)]?.entries || []).filter(e => e.date.startsWith(prefix) && e.cat===selCat && !pids.has(e.id));
+  return [...saved, ...pend].map((e,i) => ({e,i})).sort((a,b) => a.e.date.localeCompare(b.e.date) || a.i-b.i).map(x => x.e);
+}
+function ledgerRow(e){
+  const tr=document.createElement("tr"); tr.className = "lrow" + (e._pending ? " pend" : ""); tr.dataset.id = e.id;
+  const d = fromYmd(e.date);
+  tr.innerHTML = `<td class="mm">${d.getMonth()+1}</td><td class="dd">${d.getDate()}<span class="wd">${WD[d.getDay()]}</span></td>`
+    + `<td class="memo">${esc(e.memo)}${e._pending ? `<span class="tag">${flushing ? "保存中…" : "未送信"}</span>` : ""}</td>`
+    + `<td class="num${e.amount<0 ? " neg" : ""}">${num(e.amount)}</td><td class="act"></td>`;
+  const fx=document.createElement("button"); fx.className="undo fix"; fx.textContent="直す"; fx.onclick=()=>startEdit(e);
+  const b=document.createElement("button"); b.className="undo"; b.textContent="取り消す"; b.onclick=()=>askUndo(b, e);
+  tr.lastElementChild.append(fx, b);
+  return tr;
+}
+function msgRow(text, bad){
+  const tr=document.createElement("tr"); tr.className = "msg" + (bad ? " bad" : "");
+  tr.innerHTML = `<td colspan="5">${esc(text)}</td>`; return tr;
+}
+function renderLedger(resetScroll){
+  const tb=$("#ledgerBody"), wrap=$("#ledgerWrap");
+  // 書いている途中の行（newRow／直している行）は消さずに残す → 入力中の文字やカーソルが消えない
+  $$("tr", tb).forEach(tr => { if (tr!==newRow && tr!==editRow) tr.remove(); });
+  const list = ledLoading ? [] : pageEntries();
+  let passed=false, justPlaced=false;
+  list.forEach(e => {
+    if (editing && e.id===editing.id){
+      if (!editRow.isConnected){ tb.insertBefore(editRow, newRow); justPlaced=true; }
+      passed=true; return;
+    }
+    const anchor = (!passed && editRow && editRow.isConnected) ? editRow : newRow;
+    tb.insertBefore(ledgerRow(e), anchor);
+  });
+  if (editing && !ledLoading && !passed){ endEdit(); banner("bad", "直そうとした行が見つかりませんでした。"); }
+  newRow.hidden = !!editing;
+  if (ledLoading) tb.insertBefore(msgRow("これまでの入力を読み込んでいます…"), newRow);
+  else if (ledErr && ledErr.status!==0) tb.insertBefore(msgRow("これまでの入力を読み込めませんでした。" + reason(ledErr) + "（新しい入力はできます）", true), newRow);
+  // 合計
+  const total = list.reduce((s,e) => s+e.amount, 0);
+  $("#ledCount").textContent = ledLoading ? "" : `（${list.length}件）`;
+  $("#ledTotal").textContent = ledLoading ? "" : yen(total);
+  // 下の空き行（帳面らしく罫線だけ）
+  const head = $("#ledger thead").offsetHeight, foot = $("#ledger tfoot").offsetHeight;
+  const rowH = (editing ? editRow.offsetHeight : newRow.offsetHeight) || 46;
+  const shown = $$("tr", tb).filter(tr => !tr.hidden).reduce((s,tr) => s + tr.offsetHeight, 0);
+  const n = Math.max(2, Math.ceil((wrap.clientHeight - head - foot - shown) / rowH) + 1);
+  for (let i=0;i<n;i++){
+    const tr=document.createElement("tr"); tr.className="fill"; tr.innerHTML="<td></td><td></td><td></td><td></td><td></td>";
+    tr.onclick = focusDay; tb.appendChild(tr);
+  }
+  fillMemoList();
+  const anchorRow = editing ? editRow : newRow;
+  if (resetScroll){ wrap.scrollTop = 0; ensureVisible(anchorRow, true); }
+  else if (justPlaced || anchorRow.contains(document.activeElement)) ensureVisible(anchorRow, true);
+  if (justPlaced){ const a=$("#edAmount"); if (a) a.focus(); }
+}
+// 行が帳面の見えるところに入るようにスクロール（下に空き行を1行見せる）
+function ensureVisible(row, withGap){
+  const wrap=$("#ledgerWrap"); if (!row || !row.isConnected || views.input.hidden) return;
+  const w=wrap.getBoundingClientRect(), r=row.getBoundingClientRect();
+  const top = w.top + $("#ledger thead").offsetHeight, bottom = w.bottom - $("#ledger tfoot").offsetHeight;
+  const gap = withGap ? Math.min(r.height, Math.max(0, bottom - top - r.height)) : 0;
+  if (r.bottom + gap > bottom) wrap.scrollTop += r.bottom + gap - bottom;
+  else if (r.top < top) wrap.scrollTop -= top - r.top;
+}
+function fillMemoList(){
+  const cnt = new Map();
+  [ledY, ledY-1].forEach(y => (yearCache[String(y)]?.entries || []).forEach(e => {
+    if (e.cat===selCat && e.memo) cnt.set(e.memo, (cnt.get(e.memo)||0) + 1);
+  }));
+  const top = [...cnt.entries()].sort((a,b) => b[1]-a[1]).slice(0,60).map(x => x[0]);
+  const html = top.map(m => `<option value="${esc(m)}"></option>`).join("");
+  const dl = $("#memoList"); if (dl.innerHTML!==html) dl.innerHTML = html;
+}
+
+/* ---------- 入力：行を直す ---------- */
+let editing = null, editRow = null;
+function startEdit(e){
+  if (editing) endEdit();
+  const { _pending, ...orig } = e;
+  editing = orig;
+  ledY = Number(e.date.slice(0,4)); ledM = Number(e.date.slice(5,7)); selCat = e.cat;
+  editRow = buildEditRow(orig);
+  banner("wait", "この1件を直しています。直したら「直して保存」、やめるときは「やめる」を押してください。");
+  if (views.input.hidden) show("input");
+  else { renderPageHead(); refreshLedger(false); }
+}
+function buildEditRow(e){
+  const y=Number(e.date.slice(0,4)), m=Number(e.date.slice(5,7)), d=Number(e.date.slice(8,10));
+  const opt = (yy,mm) => `<option value="${yy}-${pad(mm)}"${yy===y && mm===m ? " selected" : ""}>${mm}月</option>`;
+  let months = `<optgroup label="${y-1}年">${opt(y-1,12)}</optgroup><optgroup label="${y}年">`;
+  for (let i=1;i<=12;i++) months += opt(y,i);
+  months += `</optgroup><optgroup label="${y+1}年">${opt(y+1,1)}</optgroup>`;
+  const cats = (CATEGORIES.includes(e.cat) ? CATEGORIES : [...CATEGORIES, e.cat]).map(c => `<option${c===e.cat ? " selected" : ""}>${esc(c)}</option>`).join("");
+  const tr=document.createElement("tr"); tr.className="editrow";
+  tr.innerHTML = `<td><select class="cell msel" id="edMonth" aria-label="月">${months}</select></td>`
+    + `<td><div class="dayc"><input class="cell day" id="edDay" inputmode="numeric" maxlength="2" autocomplete="off" aria-label="日" value="${d}"><span class="wd" id="edWd"></span></div></td>`
+    + `<td><input class="cell" id="edMemo" list="memoList" autocomplete="off" aria-label="内訳・メモ" value="${esc(e.memo)}"></td>`
+    + `<td><input class="cell amt" id="edAmount" inputmode="numeric" autocomplete="off" aria-label="金額" value="${esc(fmtAmt(String(e.amount)))}"></td>`
+    + `<td class="act"><label class="edcat">費目<select class="cell csel" id="edCat">${cats}</select></label><br><button class="undo fix" id="editSave">直して保存</button><button class="undo no" id="editCancel">やめる</button></td>`;
+  const q = s => tr.querySelector(s);
+  const wd = () => { const [yy,mm]=q("#edMonth").value.split("-").map(Number), dd=parseDay(q("#edDay").value); q("#edWd").textContent = (dd>=1 && dd<=daysIn(yy,mm)) ? WD[new Date(yy,mm-1,dd).getDay()] : ""; };
+  numberField(q("#edDay"), "day", wd); numberField(q("#edAmount"), "amount");
+  q("#edMonth").onchange = wd; wd();
+  onEnter(q("#edDay"), () => q("#edMemo").focus());
+  onEnter(q("#edMemo"), () => q("#edAmount").focus());
+  onEnter(q("#edAmount"), () => saveEdit());
+  q("#editSave").onclick = () => saveEdit();
+  q("#editCancel").onclick = () => { cancelEdit(); focusDay(); };
+  return tr;
+}
+function endEdit(){
+  editing = null;
+  if (editRow) editRow.remove();
+  editRow = null; newRow.hidden = false;
+}
+function cancelEdit(){ endEdit(); renderLedger(); banner("wait", "直すのをやめました。元のままです。"); }
+async function saveEdit(){
+  const orig = editing; if (!orig) return;
+  const q = s => editRow.querySelector(s);
+  const [yy,mm] = q("#edMonth").value.split("-").map(Number), D = daysIn(yy,mm), day = parseDay(q("#edDay").value);
+  if (!day || day>D){ banner("bad", `日を入れてください（1〜${D}の数字）。`); q("#edDay").focus(); return; }
+  const amt = parseAmt(q("#edAmount").value);
+  if (!amt){ banner("bad", "金額を入れてください。"); q("#edAmount").focus(); return; }
+  const e = { ...orig, date:`${yy}-${pad(mm)}-${pad(day)}`, cat:q("#edCat").value, amount:amt, memo:q("#edMemo").value.trim() };
+  const moved = e.cat!==orig.cat || e.date.slice(0,7)!==orig.date.slice(0,7);
+  const note = moved ? `（${e.cat}・${Number(e.date.slice(5,7))}月のページへ移しました）` : "";
+  const pi = pending.findIndex(p => p.id===orig.id);
+  if (pi>=0){
+    if (flushing){ banner("wait", "いま保存しているところです。少し待ってから、もう一度「直して保存」を押してください。"); return; }
+    pending[pi] = e; store(LS.pending, pending); endEdit(); renderLedger(); banner("ok", "直しました： " + describe(e) + note); focusDay(); return;
+  }
+  $$("button", editRow).forEach(b => b.disabled = true);
+  banner("wait", "直しています… " + describe(e));
+  try {
+    await updateEntry(orig, e);
+    endEdit(); banner("ok", "直しました： " + describe(e) + note);
+  } catch(err){
+    banner("bad", "直せませんでした。" + reason(err) + " 元のままです。");
+    if (editRow) $$("button", editRow).forEach(b => b.disabled = false);
+  } finally { renderLedger(); focusDay(); }
+}
+
+/* ---------- 保存（送信） ---------- */
 let flushing=false;
 async function flushPending(){
-  if (flushing) { return; } flushing=true;
-  const btn=$("#saveBtn"); btn.disabled=true;
+  if (flushing) { return; } flushing=true; renderLedger();
   try {
     while (pending.length){
       const year = pending[0].date.slice(0,4);
       const batch = pending.filter(p => p.date.slice(0,4)===year);
       await appendEntries(year, batch);
-      batch.forEach(p => { recent.unshift(p); });
-      recent = recent.slice(0, RECENT_MAX); store(LS.recent, recent);
-      pending = pending.filter(p => !batch.includes(p)); store(LS.pending, pending);
+      const sent = new Set(batch.map(p => p.id));
+      pending = pending.filter(p => !sent.has(p.id)); store(LS.pending, pending);
       const last = batch[batch.length-1];
-      banner("ok", `保存しました：${jpDate(last.date)} ${last.cat} ${yen(last.amount)}${last.memo?"（"+last.memo+"）":""}`, last);
+      banner("ok", "保存しました： " + describe(last), last);
     }
   } catch(e){
     banner("bad", failText(e));
   } finally {
-    flushing=false; btn.disabled=false; renderPending(); renderRecent();
+    flushing=false; renderPending(); renderLedger();
   }
 }
 function reason(e){
@@ -645,23 +865,24 @@ function renderPending(){
 /* ---------- 取り消し ---------- */
 function askUndo(btn, entry, after){
   const wrap=document.createElement("span");
-  wrap.innerHTML = `<span class="ask">この1件を取り消しますか？</span><button class="undo yes">はい</button> <button class="undo no">いいえ</button>`;
+  wrap.innerHTML = `<span class="ask">取り消しますか？</span><button class="undo yes">はい</button> <button class="undo no">いいえ</button>`;
   btn.replaceWith(wrap);
   wrap.querySelector(".no").onclick = () => wrap.replaceWith(btn);
   wrap.querySelector(".yes").onclick = async () => {
+    const pi = pending.findIndex(p => p.id===entry.id);
+    if (pi>=0 && flushing){ wrap.replaceWith(btn); banner("wait", "いま保存しているところです。少し待ってから、もう一度押してください。"); return; }
     wrap.textContent="取り消しています…";
     try {
-      const pi = pending.findIndex(p => p.id===entry.id);
       if (pi>=0){ pending.splice(pi,1); store(LS.pending, pending); }
       else await deleteEntry(entry.date.slice(0,4), entry);
-      recent = recent.filter(r => r.id!==entry.id); store(LS.recent, recent);
       wrap.textContent="取り消しました";
-      $("#banner").hidden=true;
-      renderRecent(); renderPending();
+      banner("ok", "取り消しました： " + describe(entry));
+      renderPending(); renderLedger();
       if (after) after();
-    } catch(e){ wrap.textContent=""; wrap.appendChild(btn); banner("bad", "取り消せませんでした。"+reason(e)); }
+    } catch(e){ if (wrap.isConnected) wrap.replaceWith(btn); banner("bad", "取り消せませんでした。" + reason(e)); }
   };
 }
+// 集計画面の明細の1行
 function entryRow(e, withDelete, opts={}){
   const tr=document.createElement("tr");
   tr.innerHTML = `<td>${jpDate(e.date)}</td>${opts.noCat ? "" : `<td>${esc(e.cat)}</td>`}<td class="num">${yen(e.amount)}</td><td>${esc(e.memo)}</td>` + (withDelete ? `<td class="act"></td>` : "");
@@ -670,17 +891,6 @@ function entryRow(e, withDelete, opts={}){
     const b=document.createElement("button"); b.className="undo"; b.textContent="取り消す"; b.onclick=()=>askUndo(b, e, withDelete===true?null:withDelete); tr.lastElementChild.appendChild(b);
   }
   return tr;
-}
-const esc = s => String(s??"").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-function renderRecent(){
-  const box=$("#recentBox"); box.innerHTML="";
-  const list = [...pending.map(p => ({...p, _pending:true})), ...recent];
-  if (!list.length){ box.innerHTML = `<p class="empty">まだありません。上の 1〜4 を入れて「保存」を押してください。</p>`; return; }
-  const t=document.createElement("table");
-  t.innerHTML = `<thead><tr><th>日付</th><th>費目</th><th class="num">金額</th><th>メモ</th><th></th></tr></thead>`;
-  const tb=document.createElement("tbody");
-  list.forEach(e => { const tr=entryRow(e, true); if (e._pending) tr.firstElementChild.textContent += "（未送信）"; tb.appendChild(tr); });
-  t.appendChild(tb); box.appendChild(t);
 }
 
 /* ---------- 集計 ---------- */
@@ -802,12 +1012,13 @@ $("#saveSettings").onclick = async () => {
     st.className="status ok";
     st.textContent = `接続できました（${settings.owner}/${settings.repo}）。${y}年のファイルは${f ? "あります" : "まだ無いので、最初の保存時に作られます"}。`;
     showLink();
+    idle();
   } catch(e){
     st.className="status bad";
     st.textContent = e.status===401 ? "トークンが正しくないか、期限切れです。" : e.status===404 ? "リポジトリが見つかりません。ユーザー名・リポジトリ名・トークンの権限を確認してください。" : e.status===-1 ? "インターネットにつながっていません。" : `確認できませんでした（エラー ${e.status}）。`;
   }
 };
-$("#flushNow").onclick = async () => { await flushPending(); show("input"); };
+$("#flushNow").onclick = async () => { show("input"); await flushPending(); };
 
 /* ---------- 新しい版があれば読み直す（ブラウザやCDNの古いキャッシュ対策） ---------- */
 (async () => {
@@ -822,8 +1033,10 @@ $("#flushNow").onclick = async () => { await flushPending(); show("input"); };
 })();
 
 /* ---------- 起動 ---------- */
-renderPending(); renderRecent();
+idle();
+renderPending();
 show("input");
+focusDay();
 if (!settings.token) banner("bad", "保存先の設定がまだありません。右上の「設定」から設定してください（息子さんの作業です）。");
 else if (pending.length) flushPending();
 </script>
