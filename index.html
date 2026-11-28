@@ -107,8 +107,8 @@ section[hidden]{display:none}
 table.ledger{border:0;border-radius:0;overflow:visible;table-layout:fixed}
 .ledger col.c-m{width:4.2rem}
 .ledger col.c-d{width:5.8rem}
+.ledger col.c-memo{width:14.5rem}   /* 内訳・メモの幅（v10の約半分） */
 .ledger col.c-a{width:8.6rem}
-.ledger col.c-act{width:16.4rem}
 .ledger th{position:sticky;top:0;z-index:2;background:var(--green);color:#fff;padding:.3rem .5rem;text-align:center;font-size:.95rem}
 .ledger td{padding:.2rem .45rem;height:2.55rem;border-bottom:1px solid var(--line);border-right:1px solid #E6EBE3}
 .ledger td:last-child{border-right:0}
@@ -116,7 +116,7 @@ table.ledger{border:0;border-radius:0;overflow:visible;table-layout:fixed}
 .ledger .wd{font-size:.72rem;color:var(--muted);margin-left:.15rem}
 .ledger td.memo{overflow-wrap:anywhere}
 .ledger td.neg{color:var(--red)}
-.ledger td.act{width:auto;text-align:right;white-space:nowrap}
+.ledger td.act{width:auto;text-align:left;white-space:nowrap;padding-left:.7rem}
 .ledger .undo{min-height:36px;padding:0 .75rem;font-size:.88rem}
 .ledger .ask{font-size:.88rem}
 .ledger tr.lrow:hover td{background:#FFFBE6}
@@ -124,7 +124,7 @@ table.ledger{border:0;border-radius:0;overflow:visible;table-layout:fixed}
 .ledger .tag{font-size:.8rem;color:#8A6D00;font-weight:700;margin-left:.3rem}
 .ledger tr.newrow td{background:#FFFCE0;border-top:2px solid var(--yellow-deep);border-bottom:2px solid var(--yellow-deep)}
 .ledger tr.editrow td{background:var(--yellow)}
-.ledger tr.editrow td.act{white-space:normal;text-align:left;line-height:1.2}
+.ledger tr.editrow td.act{white-space:normal;line-height:1.2}
 .ledger input.cell,.ledger select.cell{width:100%;min-height:2.2rem;padding:0 .4rem;border:2px solid #9DB8A5;border-radius:6px;background:#fff;font-size:1rem}
 .ledger input.cell:focus,.ledger select.cell:focus{border-color:var(--green);outline:3px solid var(--yellow-deep);outline-offset:0}
 .ledger input.cell::placeholder{color:#A9B3AB}
@@ -276,13 +276,13 @@ tr.mrow.cur td{background:var(--green-soft)}
       <div class="banner idle" id="banner"></div>
       <div class="ledger-wrap" id="ledgerWrap">
         <table class="ledger" id="ledger">
-          <colgroup><col class="c-m"><col class="c-d"><col><col class="c-a"><col class="c-act"></colgroup>
+          <colgroup><col class="c-m"><col class="c-d"><col class="c-memo"><col class="c-a"><col class="c-act"></colgroup>
           <thead><tr><th>月</th><th>日</th><th>内訳・メモ</th><th>金額</th><th></th></tr></thead>
           <tbody id="ledgerBody">
             <tr class="newrow" id="newRow">
               <td class="mm" id="inMonth"></td>
               <td><div class="dayc"><input class="cell day" id="inDay" inputmode="numeric" maxlength="2" autocomplete="off" aria-label="日" placeholder="日"><span class="wd" id="inWd"></span></div></td>
-              <td><input class="cell" id="memo" list="memoList" autocomplete="off" aria-label="内訳・メモ" placeholder="お店や品物など（なくても大丈夫）"></td>
+              <td><input class="cell" id="memo" list="memoList" autocomplete="off" aria-label="内訳・メモ" placeholder="お店・品物など"></td>
               <td><input class="cell amt" id="amount" inputmode="numeric" autocomplete="off" aria-label="金額" placeholder="金額"></td>
               <td class="act"><button class="save row" id="saveBtn">保存</button></td>
             </tr>
@@ -340,7 +340,7 @@ tr.mrow.cur td{background:var(--green-soft)}
 /* ============================================================
    ▼ ここだけ触れば大体のことは変えられます
    ============================================================ */
-const APP_VERSION = "10";          // index.html を差し替えるたびに 1 増やす（古いキャッシュを自動で捨てるための目印）
+const APP_VERSION = "11";          // index.html を差し替えるたびに 1 増やす（古いキャッシュを自動で捨てるための目印）
 // 費目。入力画面では旧ソフトと同じく「3段・縦に」並ぶ（食費→住居備品費→日用雑貨費→不動産経費…）。①〜⑳の番号もこの順
 const CATEGORIES = [
   "食費","住居備品費","日用雑貨費","不動産経費",
@@ -780,7 +780,7 @@ function buildEditRow(e){
     + `<td><div class="dayc"><input class="cell day" id="edDay" inputmode="numeric" maxlength="2" autocomplete="off" aria-label="日" value="${d}"><span class="wd" id="edWd"></span></div></td>`
     + `<td><input class="cell" id="edMemo" list="memoList" autocomplete="off" aria-label="内訳・メモ" value="${esc(e.memo)}"></td>`
     + `<td><input class="cell amt" id="edAmount" inputmode="numeric" autocomplete="off" aria-label="金額" value="${esc(fmtAmt(String(e.amount)))}"></td>`
-    + `<td class="act"><label class="edcat">費目<select class="cell csel" id="edCat">${cats}</select></label><br><button class="undo fix" id="editSave">直して保存</button><button class="undo no" id="editCancel">やめる</button></td>`;
+    + `<td class="act"><label class="edcat">費目<select class="cell csel" id="edCat">${cats}</select></label><button class="undo fix" id="editSave">直して保存</button><button class="undo no" id="editCancel">やめる</button></td>`;
   const q = s => tr.querySelector(s);
   const wd = () => { const [yy,mm]=q("#edMonth").value.split("-").map(Number), dd=parseDay(q("#edDay").value); q("#edWd").textContent = (dd>=1 && dd<=daysIn(yy,mm)) ? WD[new Date(yy,mm-1,dd).getDay()] : ""; };
   numberField(q("#edDay"), "day", wd); numberField(q("#edAmount"), "amount");
