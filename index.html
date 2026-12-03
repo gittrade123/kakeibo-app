@@ -109,6 +109,7 @@ table.ledger{border:0;border-radius:0;overflow:visible;table-layout:fixed}
 .ledger col.c-d{width:5.8rem}
 .ledger col.c-memo{width:14.5rem}   /* 内訳・メモの幅（v10の約半分） */
 .ledger col.c-a{width:8.6rem}
+.ledger col.c-act{width:16.4rem}   /* 自由記述の列は残りの幅 */
 .ledger th{position:sticky;top:0;z-index:2;background:var(--green);color:#fff;padding:.3rem .5rem;text-align:center;font-size:.95rem}
 .ledger td{padding:.2rem .45rem;height:2.55rem;border-bottom:1px solid var(--line);border-right:1px solid #E6EBE3}
 .ledger td:last-child{border-right:0}
@@ -135,6 +136,7 @@ table.ledger{border:0;border-radius:0;overflow:visible;table-layout:fixed}
 .edcat{display:inline-flex;align-items:center;gap:.25rem;font-size:.85rem;margin:0 .3rem .25rem 0}
 .ledger select.csel{width:9rem;min-height:2rem;font-size:.85rem}
 .ledger tr.editrow .undo{margin-right:.3rem}
+.autohint{font-size:.8rem;color:var(--muted)}
 .save.row{width:auto;min-height:2.3rem;padding:0 1.4rem;border-radius:10px;font-size:1.05rem;letter-spacing:.15em;box-shadow:0 3px 0 var(--green-deep)}
 .ledger tr.fill td{height:2.55rem}
 .ledger tr.fill{cursor:text}
@@ -228,6 +230,7 @@ tr.mrow.cur td{background:var(--green-soft)}
 .sum summary{font-size:1.15rem;font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:center}
 .sum details table{border:0;margin-top:.6rem}
 .loading{color:var(--muted);padding:1rem}
+.free{display:block;color:var(--muted);font-size:.88em}
 
 /* ---------- 設定 ---------- */
 .set{max-width:720px}
@@ -276,18 +279,19 @@ tr.mrow.cur td{background:var(--green-soft)}
       <div class="banner idle" id="banner"></div>
       <div class="ledger-wrap" id="ledgerWrap">
         <table class="ledger" id="ledger">
-          <colgroup><col class="c-m"><col class="c-d"><col class="c-memo"><col class="c-a"><col class="c-act"></colgroup>
-          <thead><tr><th>月</th><th>日</th><th>内訳・メモ</th><th>金額</th><th></th></tr></thead>
+          <colgroup><col class="c-m"><col class="c-d"><col class="c-memo"><col class="c-a"><col class="c-note"><col class="c-act"></colgroup>
+          <thead><tr><th>月</th><th>日</th><th>内訳・メモ</th><th>金額</th><th>自由記述</th><th></th></tr></thead>
           <tbody id="ledgerBody">
             <tr class="newrow" id="newRow">
               <td class="mm" id="inMonth"></td>
               <td><div class="dayc"><input class="cell day" id="inDay" inputmode="numeric" maxlength="2" autocomplete="off" aria-label="日" placeholder="日"><span class="wd" id="inWd"></span></div></td>
               <td><input class="cell" id="memo" list="memoList" autocomplete="off" aria-label="内訳・メモ" placeholder="お店・品物など"></td>
               <td><input class="cell amt" id="amount" inputmode="numeric" autocomplete="off" aria-label="金額" placeholder="金額"></td>
-              <td class="act"><button class="save row" id="saveBtn">保存</button></td>
+              <td><input class="cell" id="note" autocomplete="off" aria-label="自由記述" placeholder="なんでも（なくても大丈夫）"></td>
+              <td class="act"><span class="autohint" id="autoHint">入れ終わると自動で保存されます</span></td>
             </tr>
           </tbody>
-          <tfoot><tr><td colspan="3" class="num">合計<span class="cnt" id="ledCount"></span></td><td class="num tot" id="ledTotal"></td><td></td></tr></tfoot>
+          <tfoot><tr><td colspan="3" class="num">合計<span class="cnt" id="ledCount"></span></td><td class="num tot" id="ledTotal"></td><td></td><td></td></tr></tfoot>
         </table>
       </div>
     </div>
@@ -340,7 +344,7 @@ tr.mrow.cur td{background:var(--green-soft)}
 /* ============================================================
    ▼ ここだけ触れば大体のことは変えられます
    ============================================================ */
-const APP_VERSION = "11";          // index.html を差し替えるたびに 1 増やす（古いキャッシュを自動で捨てるための目印）
+const APP_VERSION = "13";          // index.html を差し替えるたびに 1 増やす（古いキャッシュを自動で捨てるための目印）
 // 費目。入力画面では旧ソフトと同じく「3段・縦に」並ぶ（食費→住居備品費→日用雑貨費→不動産経費…）。①〜⑳の番号もこの順
 const CATEGORIES = [
   "食費","住居備品費","日用雑貨費","不動産経費",
@@ -361,7 +365,7 @@ const MEMO_CHIPS = ["TOP","イトーヨーカ堂","コープ","マツキヨ"];  
 const DATA_DIR = "";               // CSVを置くフォルダ。リポジトリ直下なら "" 、data フォルダなら "data"
 /* ============================================================ */
 
-const HEADER = "id,日付,費目,金額,メモ,登録日時";
+const HEADER = "id,日付,費目,金額,メモ,登録日時,自由記述";   // 「自由記述」は v12 で最後に追加（それより前の行は6列のままで読める）
 const API = "https://api.github.com";
 const LS = { settings:"kakeibo.settings", pending:"kakeibo.pending" };
 
@@ -403,9 +407,11 @@ let pending  = load(LS.pending, []);
 
 /* ---------- CSV ---------- */
 function csvField(v){ v = String(v ?? ""); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g,'""') + '"' : v; }
-function toLine(e){ return [e.id, e.date, e.cat, e.amount, e.memo, e.created].map(csvField).join(","); }
+function toLine(e){ return [e.id, e.date, e.cat, e.amount, e.memo, e.created, e.note].map(csvField).join(","); }
+// 古い見出し（6列）のファイルに書き込むときは、見出し行だけ新しいものにする
+const fixHeader = lines => { if (lines.length && /^id,/.test(lines[0]) && !lines[0].split(",").includes("自由記述")) lines[0] = HEADER; return lines; };
 function parseCSV(text){
-  text = text.replace(/^﻿/, "");
+  text = text.replace(/^\uFEFF/, "");
   const rows=[]; let row=[], f="", q=false;
   for (let i=0;i<text.length;i++){
     const c=text[i];
@@ -422,9 +428,9 @@ function rowsToEntries(text){
   const rows = parseCSV(text);
   if (!rows.length) return [];
   const h = rows[0]; const ix = n => h.indexOf(n);
-  const I = {id:ix("id"), date:ix("日付"), cat:ix("費目"), amount:ix("金額"), memo:ix("メモ"), created:ix("登録日時")};
+  const I = {id:ix("id"), date:ix("日付"), cat:ix("費目"), amount:ix("金額"), memo:ix("メモ"), created:ix("登録日時"), note:ix("自由記述")};
   return rows.slice(1).filter(r => r.length>1 && r[I.date]).map(r => ({
-    id:r[I.id], date:r[I.date], cat:r[I.cat], amount:Number(r[I.amount])||0, memo:r[I.memo]||"", created:r[I.created]||""
+    id:r[I.id], date:r[I.date], cat:r[I.cat], amount:Number(r[I.amount])||0, memo:r[I.memo]||"", created:r[I.created]||"", note:I.note>=0 ? (r[I.note]||"") : ""
   }));
 }
 
@@ -464,7 +470,7 @@ async function loadYear(year, force=false){
   year = String(year);
   if (!force && yearCache[year]) return yearCache[year].entries;
   const f = await getFile(year);
-  const text = f ? f.text : "﻿" + HEADER + "\n";
+  const text = f ? f.text : "\uFEFF" + HEADER + "\n";
   yearCache[year] = { entries:rowsToEntries(text), text };
   return yearCache[year].entries;
 }
@@ -473,21 +479,21 @@ function cacheText(year, text){ yearCache[String(year)] = { entries:rowsToEntrie
 async function appendEntries(year, entries){
   for (let attempt=1; attempt<=3; attempt++){
     const f = await getFile(year);
-    let text = f ? f.text.replace(/^﻿/,"") : HEADER + "\n";
+    let text = f ? fixHeader(f.text.replace(/^\uFEFF/,"").split("\n")).join("\n") : HEADER + "\n";
     if (!text.endsWith("\n")) text += "\n";
-    text = "﻿" + text + entries.map(toLine).join("\n") + "\n";
+    text = "\uFEFF" + text + entries.map(toLine).join("\n") + "\n";
     const msg = entries.length===1 ? `家計簿 ${entries[0].date} ${entries[0].cat} ${entries[0].amount}` : `家計簿 ${entries.length}件を追加`;
     try { await putFile(year, text, f?f.sha:null, msg); cacheText(year, text); return; }
     catch(e){ if (e.status===409 && attempt<3) continue; throw e; }
   }
 }
-function firstField(line){ const m = line.replace(/^﻿/,"").match(/^"((?:[^"]|"")*)"|^([^,]*)/); return m ? (m[1]!==undefined ? m[1].replace(/""/g,'"') : m[2]) : ""; }
+function firstField(line){ const m = line.replace(/^\uFEFF/,"").match(/^"((?:[^"]|"")*)"|^([^,]*)/); return m ? (m[1]!==undefined ? m[1].replace(/""/g,'"') : m[2]) : ""; }
 async function deleteEntry(year, entry){
   const id = typeof entry==="string" ? entry : entry.id;
   for (let attempt=1; attempt<=3; attempt++){
     const f = await getFile(year);
     if (!f) throw ghErr(404, "github");
-    const lines = f.text.replace(/^﻿/,"").split(/\r?\n/);
+    const lines = fixHeader(f.text.replace(/^\uFEFF/,"").split(/\r?\n/));
     let idx = id ? lines.findIndex(l => firstField(l)===id) : -1;
     if (idx<0 && typeof entry==="object"){                  // 予備：内容の一致で探す
       const want = toLine({...entry, id:""}).slice(1);        // ",日付,費目,金額,メモ,登録日時"
@@ -495,7 +501,7 @@ async function deleteEntry(year, entry){
     }
     if (idx<0) throw ghErr(410, "notfound");
     lines.splice(idx, 1);
-    const text = "﻿" + lines.join("\n");
+    const text = "\uFEFF" + lines.join("\n");
     try { await putFile(year, text, f.sha, `家計簿 取り消し ${id||entry.date}`); cacheText(year, text); return; }
     catch(e){ if (e.status===409 && attempt<3) continue; throw e; }
   }
@@ -506,11 +512,11 @@ async function updateEntry(orig, e){
   for (let attempt=1; attempt<=3; attempt++){
     const f = await getFile(y0);
     if (!f) throw ghErr(404, "github");
-    const lines = f.text.replace(/^﻿/,"").split(/\r?\n/);
+    const lines = fixHeader(f.text.replace(/^\uFEFF/,"").split(/\r?\n/));
     const idx = lines.findIndex(l => firstField(l)===e.id);
     if (idx<0) throw ghErr(410, "notfound");
     lines[idx] = toLine(e);
-    const text = "﻿" + lines.join("\n");
+    const text = "\uFEFF" + lines.join("\n");
     try { await putFile(y0, text, f.sha, `家計簿 修正 ${e.date} ${e.cat} ${e.amount}`); cacheText(y0, text); return; }
     catch(err){ if (err.status===409 && attempt<3) continue; throw err; }
   }
@@ -536,16 +542,19 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(setHdr);
 window.addEventListener("resize", () => { setHdr(); if (!views.input.hidden) renderLedger(); });
 
 /* ---------- お知らせ欄（帳面の上の1行） ---------- */
-const IDLE_TEXT = "上で費目を選び、日・内訳・金額を入れて「保存」を押してください（金額のあと Enter キーでも保存できます）。";
+const IDLE_TEXT = "上で費目を選び、日・内訳・金額（自由記述はあれば）を入れてください。金額を入れて次の欄や行へ移ると、自動で保存されます。";
 function idle(){ const b=$("#banner"); clearTimeout(banner.t); b.className="banner idle"; b.hidden=false; b.textContent=IDLE_TEXT; }
 function banner(kind, text, undoEntry){
+  banner.isCheck = false;
   const b=$("#banner"); b.className="banner "+kind; b.hidden=false; b.innerHTML="";
   const span=document.createElement("span"); span.className="txt"; span.textContent=text; b.appendChild(span);
   if (undoEntry){ const u=document.createElement("button"); u.className="undo"; u.textContent="取り消す"; u.onclick=()=>askUndo(u, undoEntry); b.appendChild(u); }
   clearTimeout(banner.t);
   if (kind==="ok") banner.t = setTimeout(idle, 20000);
 }
-function describe(e){ return `${jpDate(e.date)} ${e.cat} ${yen(e.amount)}${e.memo?"（"+e.memo+"）":""}`; }
+// 入力の不足を知らせる（そのあと何か入力したら自動で消える）
+function check(text){ banner("bad", text); banner.isCheck = true; }
+function describe(e){ const t=[e.memo, e.note].filter(Boolean).join("／"); return `${jpDate(e.date)} ${e.cat} ${yen(e.amount)}${t?"（"+t+"）":""}`; }
 
 /* ---------- 入力欄の共通処理（数字の整え・Enterで次へ） ---------- */
 function fmtAmt(s){
@@ -628,7 +637,7 @@ function renderPageHead(){
 }
 
 /* ---------- 入力：新しく書く行 ---------- */
-const newRow = $("#newRow"), dayEl = $("#inDay"), memoEl = $("#memo"), amountEl = $("#amount");
+const newRow = $("#newRow"), dayEl = $("#inDay"), memoEl = $("#memo"), amountEl = $("#amount"), noteEl = $("#note");
 function updateWd(){
   const d = parseDay(dayEl.value);
   $("#inWd").textContent = (d>=1 && d<=daysIn(ledY,ledM)) ? WD[new Date(ledY, ledM-1, d).getDay()] : "";
@@ -637,8 +646,8 @@ numberField(dayEl, "day", updateWd);
 numberField(amountEl, "amount");
 onEnter(dayEl, () => memoEl.focus());
 onEnter(memoEl, () => amountEl.focus());
-onEnter(amountEl, () => saveNew());
-$("#saveBtn").onclick = () => saveNew();
+onEnter(amountEl, () => noteEl.focus());
+onEnter(noteEl, () => { if (commitRow(snapRow(), "enter")) dayEl.focus(); });
 dayEl.value = String(today().d);
 function focusDay(){ if (!editing && !views.input.hidden) dayEl.focus(); }
 const chipsEl = $("#memochips");
@@ -649,20 +658,48 @@ MEMO_CHIPS.forEach(m => {
   chipsEl.appendChild(b);
 });
 
-async function saveNew(){
-  if (editing) return;
-  const D = daysIn(ledY, ledM), day = parseDay(dayEl.value);
-  if (!day || day>D){ banner("bad", `日を入れてください（1〜${D}の数字）。`); dayEl.focus(); return; }
-  const amt = parseAmt(amountEl.value);
-  if (!amt){ banner("bad", "金額を入れてください。"); amountEl.focus(); return; }
-  const e = { id:newId(), date:`${ledY}-${pad(ledM)}-${pad(day)}`, cat:selCat, amount:amt, memo:memoEl.value.trim(), created:nowStamp() };
-  pending.push(e); store(LS.pending, pending);
-  memoEl.value=""; amountEl.value="";      // 日はそのまま（同じ日のレシートを続けて入れやすいように）
-  renderPending(); renderLedger(); ensureVisible(newRow, true);
-  dayEl.focus();
+/* 自動保存：「保存」ボタンは無い。次のときに、この行を保存する
+   ・金額か自由記述を入れたあと、それ以外の場所（内訳・日の欄、下の空き行、費目ボタン、月タブなど）へ移ったとき
+   ・自由記述の欄で Enter を押したとき
+   ・画面を閉じる／別の画面に切り替わるとき（送れなければ「未送信」として次回送る）
+   金額と自由記述の間の行き来だけでは保存しない。同じ黄色い行に続けて次の分を書いても、前の分を上書きしない */
+function snapRow(){ return { y:ledY, m:ledM, cat:selCat, day:dayEl.value, memo:memoEl.value, amount:amountEl.value, note:noteEl.value }; }
+function commitRow(s, mode){   // mode: "enter"（Enterで確定）/"leave"（行から出た）/"move"（行の中で金額・自由記述から出た）/"hide"（画面を閉じる）
+  if (editing) return false;
+  const typed = !!(s.memo.trim() || s.amount.trim() || s.note.trim());
+  const amt = parseAmt(s.amount);
+  if (!amt){
+    if (mode==="enter"){ check("金額を入れてください。"); amountEl.focus(); }
+    else if (mode==="leave" && typed) banner("wait", "金額がまだ入っていないので、この行は保存していません。");
+    return false;
+  }
+  const D = daysIn(s.y, s.m), day = parseDay(s.day);
+  if (!day || day>D){
+    if (mode!=="hide"){ check(`日を入れてください（1〜${D}の数字）。この行はまだ保存していません。`); if (mode==="enter") dayEl.focus(); }
+    return false;
+  }
+  const e = { id:newId(), date:`${s.y}-${pad(s.m)}-${pad(day)}`, cat:s.cat, amount:amt, memo:s.memo.trim(), created:nowStamp(), note:s.note.trim() };
+  pending.push(e); store(LS.pending, pending);          // まずこのパソコンに控える（送れなくても消えない）
+  memoEl.value=""; amountEl.value=""; noteEl.value="";  // 日はそのまま（同じ日のレシートを続けて入れやすいように）
+  renderPending(); renderLedger();
+  if (newRow.contains(document.activeElement)) ensureVisible(newRow, true);
   banner("wait", "保存しています… " + describe(e));
-  await flushPending();
+  flushPending();
+  return true;
 }
+[dayEl, memoEl, amountEl, noteEl].forEach(el => el.addEventListener("focusout", ev => {
+  if (editing) return;
+  const s = snapRow(), to0 = ev.relatedTarget;           // 押した瞬間の中身と費目・月を控えておく
+  setTimeout(() => {
+    if (!to0 && !document.hasFocus()) return;           // 別のアプリに切り替えただけ（戻って続きを書ける）
+    const to = to0 || document.activeElement;
+    if (!(to && newRow.contains(to))) commitRow(s, "leave");
+    else if ((el===amountEl || el===noteEl) && to!==amountEl && to!==noteEl) commitRow(s, "move");
+  }, 0);
+}));
+newRow.addEventListener("input", () => { if (banner.isCheck) idle(); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState==="hidden") commitRow(snapRow(), "hide"); });
+window.addEventListener("pagehide", () => commitRow(snapRow(), "hide"));
 
 /* ---------- 入力：帳面（この月・この費目の行） ---------- */
 let ledLoading=false, ledErr=null, ledSeq=0;
@@ -690,7 +727,7 @@ function ledgerRow(e){
   const d = fromYmd(e.date);
   tr.innerHTML = `<td class="mm">${d.getMonth()+1}</td><td class="dd">${d.getDate()}<span class="wd">${WD[d.getDay()]}</span></td>`
     + `<td class="memo">${esc(e.memo)}${e._pending ? `<span class="tag">${flushing ? "保存中…" : "未送信"}</span>` : ""}</td>`
-    + `<td class="num${e.amount<0 ? " neg" : ""}">${num(e.amount)}</td><td class="act"></td>`;
+    + `<td class="num${e.amount<0 ? " neg" : ""}">${num(e.amount)}</td><td class="memo">${esc(e.note)}</td><td class="act"></td>`;
   const fx=document.createElement("button"); fx.className="undo fix"; fx.textContent="直す"; fx.onclick=()=>startEdit(e);
   const b=document.createElement("button"); b.className="undo"; b.textContent="取り消す"; b.onclick=()=>askUndo(b, e);
   tr.lastElementChild.append(fx, b);
@@ -698,7 +735,7 @@ function ledgerRow(e){
 }
 function msgRow(text, bad){
   const tr=document.createElement("tr"); tr.className = "msg" + (bad ? " bad" : "");
-  tr.innerHTML = `<td colspan="5">${esc(text)}</td>`; return tr;
+  tr.innerHTML = `<td colspan="6">${esc(text)}</td>`; return tr;
 }
 function renderLedger(resetScroll){
   const tb=$("#ledgerBody"), wrap=$("#ledgerWrap");
@@ -728,7 +765,7 @@ function renderLedger(resetScroll){
   const shown = $$("tr", tb).filter(tr => !tr.hidden).reduce((s,tr) => s + tr.offsetHeight, 0);
   const n = Math.max(2, Math.ceil((wrap.clientHeight - head - foot - shown) / rowH) + 1);
   for (let i=0;i<n;i++){
-    const tr=document.createElement("tr"); tr.className="fill"; tr.innerHTML="<td></td><td></td><td></td><td></td><td></td>";
+    const tr=document.createElement("tr"); tr.className="fill"; tr.innerHTML="<td></td><td></td><td></td><td></td><td></td><td></td>";
     tr.onclick = focusDay; tb.appendChild(tr);
   }
   fillMemoList();
@@ -780,6 +817,7 @@ function buildEditRow(e){
     + `<td><div class="dayc"><input class="cell day" id="edDay" inputmode="numeric" maxlength="2" autocomplete="off" aria-label="日" value="${d}"><span class="wd" id="edWd"></span></div></td>`
     + `<td><input class="cell" id="edMemo" list="memoList" autocomplete="off" aria-label="内訳・メモ" value="${esc(e.memo)}"></td>`
     + `<td><input class="cell amt" id="edAmount" inputmode="numeric" autocomplete="off" aria-label="金額" value="${esc(fmtAmt(String(e.amount)))}"></td>`
+    + `<td><input class="cell" id="edNote" autocomplete="off" aria-label="自由記述" value="${esc(e.note||"")}"></td>`
     + `<td class="act"><label class="edcat">費目<select class="cell csel" id="edCat">${cats}</select></label><button class="undo fix" id="editSave">直して保存</button><button class="undo no" id="editCancel">やめる</button></td>`;
   const q = s => tr.querySelector(s);
   const wd = () => { const [yy,mm]=q("#edMonth").value.split("-").map(Number), dd=parseDay(q("#edDay").value); q("#edWd").textContent = (dd>=1 && dd<=daysIn(yy,mm)) ? WD[new Date(yy,mm-1,dd).getDay()] : ""; };
@@ -787,8 +825,10 @@ function buildEditRow(e){
   q("#edMonth").onchange = wd; wd();
   onEnter(q("#edDay"), () => q("#edMemo").focus());
   onEnter(q("#edMemo"), () => q("#edAmount").focus());
-  onEnter(q("#edAmount"), () => saveEdit());
+  onEnter(q("#edAmount"), () => q("#edNote").focus());
+  onEnter(q("#edNote"), () => saveEdit());
   q("#editSave").onclick = () => saveEdit();
+  tr.addEventListener("input", () => { if (banner.isCheck) idle(); });
   q("#editCancel").onclick = () => { cancelEdit(); focusDay(); };
   return tr;
 }
@@ -802,10 +842,10 @@ async function saveEdit(){
   const orig = editing; if (!orig) return;
   const q = s => editRow.querySelector(s);
   const [yy,mm] = q("#edMonth").value.split("-").map(Number), D = daysIn(yy,mm), day = parseDay(q("#edDay").value);
-  if (!day || day>D){ banner("bad", `日を入れてください（1〜${D}の数字）。`); q("#edDay").focus(); return; }
+  if (!day || day>D){ check(`日を入れてください（1〜${D}の数字）。`); q("#edDay").focus(); return; }
   const amt = parseAmt(q("#edAmount").value);
-  if (!amt){ banner("bad", "金額を入れてください。"); q("#edAmount").focus(); return; }
-  const e = { ...orig, date:`${yy}-${pad(mm)}-${pad(day)}`, cat:q("#edCat").value, amount:amt, memo:q("#edMemo").value.trim() };
+  if (!amt){ check("金額を入れてください。"); q("#edAmount").focus(); return; }
+  const e = { ...orig, date:`${yy}-${pad(mm)}-${pad(day)}`, cat:q("#edCat").value, amount:amt, memo:q("#edMemo").value.trim(), note:q("#edNote").value.trim() };
   const moved = e.cat!==orig.cat || e.date.slice(0,7)!==orig.date.slice(0,7);
   const note = moved ? `（${e.cat}・${Number(e.date.slice(5,7))}月のページへ移しました）` : "";
   const pi = pending.findIndex(p => p.id===orig.id);
@@ -885,7 +925,7 @@ function askUndo(btn, entry, after){
 // 集計画面の明細の1行
 function entryRow(e, withDelete, opts={}){
   const tr=document.createElement("tr");
-  tr.innerHTML = `<td>${jpDate(e.date)}</td>${opts.noCat ? "" : `<td>${esc(e.cat)}</td>`}<td class="num">${yen(e.amount)}</td><td>${esc(e.memo)}</td>` + (withDelete ? `<td class="act"></td>` : "");
+  tr.innerHTML = `<td>${jpDate(e.date)}</td>${opts.noCat ? "" : `<td>${esc(e.cat)}</td>`}<td class="num">${yen(e.amount)}</td><td>${esc(e.memo)}${e.note ? `<span class="free">${esc(e.note)}</span>` : ""}</td>` + (withDelete ? `<td class="act"></td>` : "");
   if (withDelete){
     const fx=document.createElement("button"); fx.className="undo fix"; fx.textContent="直す"; fx.onclick=()=>startEdit(e); tr.lastElementChild.appendChild(fx);
     const b=document.createElement("button"); b.className="undo"; b.textContent="取り消す"; b.onclick=()=>askUndo(b, e, withDelete===true?null:withDelete); tr.lastElementChild.appendChild(b);
