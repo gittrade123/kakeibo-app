@@ -134,6 +134,14 @@ table.ledger{border:0;border-radius:0;overflow:visible;table-layout:fixed}
 .ledger input.rc:focus{background:#fff}
 .ledger input.rc.neg{color:var(--red)}
 .ledger tr.lrow:focus-within td{background:#FFFCE0}
+/* 書いてある行の「日」と「費目」はプルダウンで変えられる */
+.ledger select.rc{min-height:2.2rem;padding:0 .1rem;border:1px solid #D5DCD2;border-radius:6px;background:transparent;font:inherit;color:inherit;cursor:pointer}
+.ledger select.rc:hover{border-color:#9DB8A5;background:#fff}
+.ledger select.rc:focus{border-color:var(--green);background:#fff;outline:3px solid var(--yellow-deep);outline-offset:0}
+.ledger select.r-day{width:3.4rem;font-variant-numeric:tabular-nums}
+.ledger select.r-cat{width:8.8rem;font-size:.85rem;margin-left:.45rem;vertical-align:middle}
+.ledger td.dd{white-space:nowrap}
+.ledger td.act:has(.ask) .r-cat{display:none}   /* 「取り消しますか？」を出している間は場所をあける */
 .ledger input.amt{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
 .ledger input.day{width:2.7rem;text-align:center;padding:0 .2rem;font-weight:700}
 .dayc{display:flex;align-items:center;justify-content:center;gap:.15rem}
@@ -345,7 +353,7 @@ tr.mrow.cur td{background:var(--green-soft)}
 /* ============================================================
    ▼ ここだけ触れば大体のことは変えられます
    ============================================================ */
-const APP_VERSION = "14";          // index.html を差し替えるたびに 1 増やす（古いキャッシュを自動で捨てるための目印）
+const APP_VERSION = "15";          // index.html を差し替えるたびに 1 増やす（古いキャッシュを自動で捨てるための目印）
 // 費目。入力画面では旧ソフトと同じく「3段・縦に」並ぶ（食費→住居備品費→日用雑貨費→不動産経費…）。①〜⑳の番号もこの順
 const CATEGORIES = [
   "食費","住居備品費","日用雑貨費","不動産経費",
@@ -405,9 +413,9 @@ try {
 function configLink(){ return location.origin + location.pathname + "#s=" + b64u.enc(JSON.stringify(settings)); }
 window.addEventListener("hashchange", () => { if (/#s=/.test(location.hash)) location.reload(); });   // 開いたままリンクを踏んだ場合も取り込む
 let pending  = load(LS.pending, []);   // まだ送れていない新しい行
-let edits    = load(LS.edits, []);     // まだ送れていない書き直し {id, date, memo, amount, note}
+let edits    = load(LS.edits, []);     // まだ送れていない書き直し {id, date, cat, memo, amount, note}（書き直したあとの値。日は同じ月の中でだけ変わる）
 // 画面に出すときは、まだ送れていない書き直しを重ねて見せる
-const withEdits = list => !edits.length ? list : list.map(e => { const p = edits.find(x => x.id===e.id); return p ? { ...e, memo:p.memo, amount:p.amount, note:p.note, _pending:true } : e; });
+const withEdits = list => !edits.length ? list : list.map(e => { const p = edits.find(x => x.id===e.id); return p ? { ...e, date:p.date||e.date, cat:p.cat||e.cat, memo:p.memo, amount:p.amount, note:p.note, _pending:true } : e; });
 
 /* ---------- CSV ---------- */
 function csvField(v){ v = String(v ?? ""); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g,'""') + '"' : v; }
@@ -510,7 +518,7 @@ async function deleteEntry(year, entry){
     catch(e){ if (e.status===409 && attempt<3) continue; throw e; }
   }
 }
-// 保存済みの1行の「内訳・金額・自由記述」だけを書き換える（id・日付・費目・登録日時はそのまま）
+// 保存済みの1行の「日（同じ月の中）・費目・内訳・金額・自由記述」を書き換える（id・登録日時はそのまま）。{e: 直したあと, prev: 直す前} を返す
 async function patchEntry(p){
   const year = p.date.slice(0,4);
   for (let attempt=1; attempt<=3; attempt++){
@@ -521,10 +529,10 @@ async function patchEntry(p){
     const idx = lines.findIndex(l => firstField(l)===p.id);
     if (!cur || idx<0) throw ghErr(410, "notfound");
     if ((lines[idx].match(/"/g) || []).length % 2) throw ghErr(422, "multiline");   // 改行を含む行は、行単位の書き換えでは壊すおそれがあるので触らない
-    const e = { ...cur, memo:p.memo, amount:p.amount, note:p.note };
+    const e = { ...cur, date:p.date||cur.date, cat:p.cat||cur.cat, memo:p.memo, amount:p.amount, note:p.note };
     lines[idx] = toLine(e);
     const text = "\uFEFF" + lines.join("\n");
-    try { await putFile(year, text, f.sha, `家計簿 修正 ${e.date} ${e.cat} ${e.amount}`); cacheText(year, text); return e; }
+    try { await putFile(year, text, f.sha, `家計簿 修正 ${e.date} ${e.cat} ${e.amount}`); cacheText(year, text); return { e, prev:cur }; }
     catch(err){ if (err.status===409 && attempt<3) continue; throw err; }
   }
 }
@@ -555,7 +563,12 @@ function banner(kind, text, undoEntry){
   banner.isCheck = false;
   const b=$("#banner"); b.className="banner "+kind; b.hidden=false; b.innerHTML="";
   const span=document.createElement("span"); span.className="txt"; span.textContent=text; b.appendChild(span);
-  if (undoEntry){ const u=document.createElement("button"); u.className="undo"; u.textContent="取り消す"; u.onclick=()=>askUndo(u, undoEntry); b.appendChild(u); }
+  if (undoEntry){
+    const u=document.createElement("button"); u.className="undo";
+    if (typeof undoEntry.fn==="function"){ u.textContent=undoEntry.label; u.onclick=undoEntry.fn; }   // {label, fn}：好きなボタン
+    else { u.textContent="取り消す"; u.onclick=()=>askUndo(u, undoEntry); }                          // 行（entry）：その行を取り消すボタン
+    b.appendChild(u);
+  }
   clearTimeout(banner.t);
   if (kind==="ok") banner.t = setTimeout(idle, 20000);
 }
@@ -743,21 +756,25 @@ async function refreshLedger(resetScroll){
 }
 function pageEntries(){
   const prefix = `${ledY}-${pad(ledM)}`;
-  const pend = pending.filter(e => e.date.startsWith(prefix) && e.cat===selCat).map(e => ({...e, _pending:true}));
-  const pids = new Set(pend.map(p => p.id));
-  const saved = (yearCache[String(ledY)]?.entries || []).filter(e => e.date.startsWith(prefix) && e.cat===selCat && !pids.has(e.id));
-  return withEdits([...saved, ...pend]).map((e,i) => ({e,i})).sort((a,b) => a.e.date.localeCompare(b.e.date) || a.i-b.i).map(x => x.e);
+  const here = e => e.date.startsWith(prefix) && e.cat===selCat;      // 書き直し（日・費目の変更も）を重ねてから、このページの行を選ぶ
+  const pids = new Set(pending.map(p => p.id));
+  const pend = withEdits(pending).filter(here).map(e => ({...e, _pending:true}));
+  const saved = withEdits(yearCache[String(ledY)]?.entries || []).filter(e => here(e) && !pids.has(e.id));
+  return [...saved, ...pend].map((e,i) => ({e,i})).sort((a,b) => a.e.date.localeCompare(b.e.date) || a.i-b.i).map(x => x.e);
 }
 
 /* 書いてある行：内訳・金額・自由記述は、いつでもその場で書き直せる（「直す」ボタンは無い）。
    書き直して、その行のほかの所（別の行・空き行・費目ボタンなど）へ移るか Enter を押すと、自動で保存する。
-   金額を空にしたまま離れたら元の金額に戻す（行を消すのは「取り消す」だけ）。日・費目はここでは変えられない */
+   金額を空にしたまま離れたら元の金額に戻す（行を消すのは「取り消す」だけ）。
+   日と費目はプルダウンで選ぶと、すぐ保存する。日は同じ月の中で変わり、費目を変えるとその費目のページへ移る（月は変えられない） */
 const rowInputs = tr => [".r-memo", ".r-amt", ".r-note"].map(q => tr.querySelector(q));
 const oneLine = v => String(v ?? "").replace(/[\r\n]/g, "").trim();
+const rowDate = tr => tr._e.date.slice(0,8) + pad(Number(tr.querySelector(".r-day").value));   // プルダウンで選んである日
+const rowCat  = tr => tr.querySelector(".r-cat").value;
 function rowDirty(tr){
   const e = tr._e; if (!e) return false;
   const [m,a,n] = rowInputs(tr);
-  return m.value.trim()!==oneLine(e.memo) || parseAmt(a.value)!==e.amount || n.value.trim()!==oneLine(e.note);
+  return m.value.trim()!==oneLine(e.memo) || parseAmt(a.value)!==e.amount || n.value.trim()!==oneLine(e.note) || rowDate(tr)!==e.date || rowCat(tr)!==e.cat;
 }
 function setRow(tr, e, fill){
   tr._e = e;
@@ -767,11 +784,16 @@ function setRow(tr, e, fill){
   const [m,a,n] = rowInputs(tr), set = (el, v) => { if (el.value!==v) el.value = v; el.title = v; };
   set(m, oneLine(e.memo)); set(a, fmtAmt(String(e.amount))); set(n, oneLine(e.note));
   a.title = ""; a.classList.toggle("neg", e.amount<0);
+  const d = fromYmd(e.date);
+  tr.querySelector(".r-day").value = String(d.getDate()); tr.querySelector(".wd").textContent = WD[d.getDay()];
+  tr.querySelector(".r-cat").value = e.cat;
 }
 function ledgerRow(e){
   const tr=document.createElement("tr"); tr.className="lrow"; tr.dataset.id = e.id;
-  const d = fromYmd(e.date);
-  tr.innerHTML = `<td class="mm">${d.getMonth()+1}</td><td class="dd">${d.getDate()}<span class="wd">${WD[d.getDay()]}</span></td>`
+  const y=Number(e.date.slice(0,4)), mo=Number(e.date.slice(5,7));
+  let days=""; for (let i=1;i<=daysIn(y,mo);i++) days += `<option>${i}</option>`;
+  const cats = (CATEGORIES.includes(e.cat) ? CATEGORIES : [...CATEGORIES, e.cat]).map(c => `<option>${esc(c)}</option>`).join("");
+  tr.innerHTML = `<td class="mm">${mo}</td><td class="dd"><select class="rc r-day" aria-label="日" title="日を変える">${days}</select><span class="wd"></span></td>`
     + `<td><input class="cell rc r-memo" autocomplete="off" aria-label="内訳・メモ"></td>`
     + `<td><input class="cell amt rc r-amt" inputmode="numeric" autocomplete="off" aria-label="金額"></td>`
     + `<td><input class="cell rc r-note" autocomplete="off" aria-label="自由記述"></td>`
@@ -780,7 +802,13 @@ function ledgerRow(e){
   numberField(a, "amount", () => a.classList.toggle("neg", parseAmt(a.value)<0), false);   // 押した所にカーソルが入る（全部は選ばない）
   [m,a,n].forEach(el => onEnter(el, () => commitEdit(tr)));
   const b=document.createElement("button"); b.className="undo"; b.textContent="取り消す"; b.onclick=()=>askUndo(b, tr._e);
-  tr.lastElementChild.appendChild(b);
+  const c=document.createElement("select"); c.className="rc r-cat"; c.setAttribute("aria-label","費目"); c.title="費目を変える（その費目のページへ移ります）"; c.innerHTML=cats;
+  tr.lastElementChild.append(b, c);
+  // プルダウンは、選んだらすぐ保存。マウスのホイールでは変わらないようにする（帳面のスクロールだけする）
+  [[".r-day", tr.querySelector(".r-day")], [".r-cat", c]].forEach(([q, sel]) => {
+    sel.addEventListener("change", () => commitEdit(tr, q));
+    sel.addEventListener("wheel", ev => { ev.preventDefault(); $("#ledgerWrap").scrollTop += ev.deltaY; }, { passive:false });
+  });
   tr.addEventListener("focusout", ev => {
     const to0 = ev.relatedTarget;
     setTimeout(() => {
@@ -803,24 +831,33 @@ function queueEdit(tr, onHide){
     amt = old.amount; a.value = fmtAmt(String(amt)); a.classList.toggle("neg", amt<0); restored = true;
     if (!rowDirty(tr)) return { restored };
   }
-  const p = { id:old.id, date:old.date, memo:m.value.trim(), amount:amt, note:n.value.trim() };
+  const p = { id:old.id, date:rowDate(tr), cat:rowCat(tr), memo:m.value.trim(), amount:amt, note:n.value.trim() };
   const pi = pending.findIndex(x => x.id===p.id);
   if (pi>=0 && !sendingIds.has(p.id)){                    // まだ送っていない新しい行は、その控えを書き換えるだけ
-    pending[pi] = { ...pending[pi], memo:p.memo, amount:p.amount, note:p.note }; store(LS.pending, pending);
+    pending[pi] = { ...pending[pi], date:p.date, cat:p.cat, memo:p.memo, amount:p.amount, note:p.note }; store(LS.pending, pending);
   } else {
     edits = edits.filter(x => x.id!==p.id); edits.push(p); store(LS.edits, edits);
   }
-  const e = { ...old, memo:p.memo, amount:p.amount, note:p.note, _pending:true };
+  const e = { ...old, date:p.date, cat:p.cat, memo:p.memo, amount:p.amount, note:p.note, _pending:true };
   setRow(tr, e, false); m.title = p.memo; n.title = p.note;
-  return { e, restored };
+  return { e, restored, moved:p.cat!==old.cat, resorted:p.date!==old.date };
 }
-function commitEdit(tr){
+let refocus = null;   // 日・費目を変えた行は並び順が変わるので作り直し、そのあと同じプルダウンにカーソルを戻す
+function commitEdit(tr, fromSelect){
   const r = queueEdit(tr); if (!r) return false;
   if (!r.e){ check("金額を空にはできないので、元の金額に戻しました。この行を消すときは「取り消す」を押してください。"); return false; }
+  if (r.moved || r.resorted) refocus = { id:r.e.id, q:fromSelect };
   renderPending(); renderLedger();
-  banner("wait", "直しています… " + describe(r.e));
+  banner("wait", (r.moved ? `「${r.e.cat}」のページへ移しています… ` : "直しています… ") + describe(r.e));
   flushPending();
   return true;
+}
+// 費目を変えた直後の「元にもどす」
+function moveBack(e, cat){
+  edits = edits.filter(x => x.id!==e.id); edits.push({ id:e.id, date:e.date, cat, memo:e.memo, amount:e.amount, note:e.note }); store(LS.edits, edits);
+  renderPending(); renderLedger();
+  banner("wait", `「${cat}」のページへもどしています…`);
+  flushPending();
 }
 // 集計画面の「直す」から：その行のあるページを開き、金額の欄にカーソルを置く
 function goToRow(e){
@@ -841,7 +878,8 @@ function renderLedger(resetScroll){
   $$("tr", tb).forEach(tr => {
     if (tr===newRow) return;
     if (tr.classList.contains("lrow")){
-      if (!resetScroll && ids.has(tr.dataset.id) && (tr.contains(document.activeElement) || rowDirty(tr))){ kept.set(tr.dataset.id, tr); return; }
+      const redo = refocus && refocus.id===tr.dataset.id;       // 日・費目を変えた行は作り直す（並び順が変わる）
+      if (!resetScroll && !redo && ids.has(tr.dataset.id) && (tr.contains(document.activeElement) || rowDirty(tr))){ kept.set(tr.dataset.id, tr); return; }
       const r = queueEdit(tr); if (r && r.e) queued = true;     // 消す前に、書き直しがあれば控える
     }
     tr.remove();
@@ -875,6 +913,10 @@ function renderLedger(resetScroll){
   if (focusId && !ledLoading){                                  // 集計画面の「直す」で来たとき
     const tr = $$("tr.lrow", tb).find(t => t.dataset.id===focusId); focusId = null;
     if (tr){ tr.querySelector(".r-amt").focus(); ensureVisible(tr, true); }
+  }
+  if (refocus){                                                 // 日・費目のプルダウンを変えたあと
+    const tr = $$("tr.lrow", tb).find(t => t.dataset.id===refocus.id), q = refocus.q; refocus = null;
+    if (tr && q){ tr.querySelector(q).focus(); ensureVisible(tr, true); }
   }
   if (queued) setTimeout(() => { renderPending(); flushPending(); }, 0);
 }
@@ -917,8 +959,9 @@ async function flushPending(){
       }
       const p = edits[0], year = p.date.slice(0,4);
       try {
-        const e = await patchEntry(p);
-        banner("ok", "直しました： " + describe(e));
+        const { e, prev } = await patchEntry(p);
+        if (e.cat!==prev.cat) banner("ok", `「${e.cat}」のページへ移しました： ${describe(e)}`, { label:"元にもどす", fn:() => moveBack(e, prev.cat) });
+        else banner("ok", "直しました： " + describe(e));
       } catch(err){
         if (err.status!==410 && err.status!==422) throw err;      // つながらない等 → 控えたまま、あとでまた送る
         // 保存先にその行が無い（または直せない形）→ この書き直しはあきらめる
